@@ -1,64 +1,118 @@
-# Bank Deposit → QBO Import Sheet
+# Cardinal Bills → QBO Import
 
-A self-service web page that turns a **bank deposits export** into a
-**QuickBooks Online–ready import workbook** with a built-in reconciliation —
-following the GATP SOP *"Bank Deposit to QBO Import Sheet (with Reconciliation)."*
+A self-service web page that turns **Cardinal Health invoice PDFs** into a
+**QuickBooks Online–ready bill-import file**, looking up each invoice's
+accounting **Class** and **Category** from your **General Ledger** — following
+the GATP SOP for recording Cardinal bills.
 
-Anyone on the team can open the page, drop in two files, set three values, and
-download a formatted `.xlsx`. **Everything runs in the browser** — no server, and
-no financial data ever leaves the user's machine.
+Anyone on the team can open the page, drop in the invoices + the GL, and
+download a formatted `.xlsx` (or `.csv`). **Everything runs in the browser** —
+no server, and no financial data ever leaves the user's machine.
+
+> This repo also hosts the earlier **Bank Deposit → QBO Import** tool at
+> [`deposit.html`](deposit.html) (there's a link in each page's header).
 
 ---
 
 ## How to use
 
-1. Open `index.html` (locally or from wherever you host it — see **Deploy** below).
-2. **Step 1 — Upload two files**
-   - **Bank transactions** (`.csv`, `.xls`, or `.xlsx`) with columns
-     `Posted Date`, `Full description`, `Amount`.
-   - **Customers list** (`.xls`/`.xlsx` exported from QuickBooks) — the `Name`
-     column is the master customer list.
+1. Open `index.html` (locally or from wherever you host it — see **Deploy**).
+2. **Step 1 — Upload your files**
+   - **Cardinal invoices** — one or more `.pdf` files. Read straight from the
+     PDF text layer; nothing is typed by hand.
+   - **General Ledger** — the QuickBooks GL export (`.xlsx`/`.xls`/`.csv`). It
+     supplies each ship-to's **Class** and **Category** (and confirms the vendor).
 3. **Step 2 — Set parameters**
-   - **Starting SNo.** — first serial number (increments by 1 per row).
-   - **Accounts** — e.g. `Undeposited Funds` (same for every row).
-   - **Class** — e.g. `Corporate` (leave blank if unused).
+   - **Vendor name** — default `CARDINAL HEALTH` (used when the GL doesn't name
+     the vendor; must match your QBO vendor).
    - **Client** — used in the output file name.
 4. **Step 3 — Review & download**
-   - See the reconciliation (Processed + Left = Bank total → **OK/MISMATCH**).
-   - Assign a customer to any row flagged **⚠ SELECT CUSTOMER**.
-   - Download `‹Client›_QBO_Deposit_Import_‹range›.xlsx`.
+   - Each bill shows its ship-to, resolved Class/Category, and amount.
+   - Fix any cell flagged **[REVIEW NEEDED]** inline (Category / Class are editable).
+   - Download the workbook (`.xlsx`) or a plain `.csv`.
 
 ## What the tool does (SOP rules)
 
-- **Processes only** positive amounts whose memo contains a TRN in the pattern
-  `TRN*1*<number>*`. Everything else (debits/transfers out, deposits with no TRN)
-  goes to the **Not Processed** sheet with a plain-language reason — never dropped.
-- **Customer name** is chosen **only** from your Customers list. Built-in mappings
-  for this client:
-  | Bank memo contains | Customer |
-  |---|---|
-  | CAREFIRST GHMSI / OF MD / BLUECH / ADVANT / MEDGAP, or plain GHMSI | **BCBS** |
-  | CFMI / CFBC **FEP Non-Pos** | **FEDERAL EMPLOYEE** |
-  | CFMI **FEP Postal** | **Fep Postal** |
-  | **Wellpoint** MD5C | **Wellpoint** |
-  | **36 TREAS** | **36 TREAS** |
+**From each Cardinal invoice it extracts:**
 
-  Unrecognised payers are matched by name where possible, otherwise flagged for a
-  manual pick (the tool never invents a name that isn't on your list).
-- **Description** and **Memo** = the TRN number, stored as **text** so leading
-  digits are preserved.
+| Field | Source on the invoice |
+|---|---|
+| Bill no | the `INVOICE` field |
+| Bill date | `INVOICE DATE` |
+| Due date | `TOTAL DUE BY` (falls back to `DUE DATE`) |
+| Amount | `GRAND TOTAL` |
+| Ship-To # | the `SHIP TO` number, read column-aware so it stays clean |
+| Description / mailing address | the ship-to store name + address block |
 
-## Output workbook (3 sheets, GATP house style)
+**Then it looks the Ship-To number up in the General Ledger** to pull the
+values the invoice can't give you:
 
-- **QBO Import** — `SNo. | Date | Customer name | Accounts | Description | Amount |
-  Memo | Class`, with a `=SUM` total row.
-- **Not Processed** — `Date | Bank Description | Amount | Reason` (reason also as a
-  cell comment).
-- **Reconciliation** — all-formula cross-checks pulling from the other two sheets,
-  ending in an `OK / MISMATCH` check cell.
+- **Category** — the expense/COGS account that ship-to is booked to (e.g.
+  `60007 COGS - Drug cost:Medical Supplies (Prescription 340B …)`).
+- **Class** — the class on the recorded bill (e.g. `Wallgreens`, `Trinity`,
+  `CVS (Wellpartner)`).
+- **Vendor name** — confirmed against `CARDINAL HEALTH`.
 
-Formatting: navy `#1F3864` header, white bold Arial, alternating `#D9E1F2` fills,
-thin borders, frozen header row, gridlines off, Arial 10 body, `#,##0.00` amounts.
+**Anything it can't resolve is flagged `[REVIEW NEEDED]`, never guessed.** A
+ship-to that isn't in the GL, or a field that didn't parse, is surfaced in the
+review column (and highlighted red in the workbook) so nothing wrong is imported
+silently.
+
+## Output (the import template + a report)
+
+The **Import** sheet matches the GATP template header exactly, one row per
+invoice, ready to drop into a QBO bill importer (SaasAnt / Transaction Pro /
+Business Importer):
+
+```
+vendor name | mailing address | bill date | due date | bill no |
+category | description | amount | class | memo
+```
+
+Bill number and dates are stored as **text** so QBO reads them verbatim;
+amounts are numeric. The **Summary** sheet is the SOP's review table —
+`Invoice # · Invoice Date · Amount · Ship-To # · Class · Category · Review` —
+with a `=SUM` total. A `.csv` of the same 10 columns is also available.
+
+Formatting follows GATP house style: navy `#1F3864` header, white bold Arial,
+alternating `#D9E1F2` fills, thin borders, frozen header row, gridlines off.
+
+## Project layout
+
+```
+index.html                  # Cardinal Bills → QBO Import (this tool)
+deposit.html                # Bank Deposit → QBO Import (earlier tool)
+assets/
+  cardinal-core.js          # invoice parsing + GL lookup (DOM-free, unit-tested)
+  cardinal-xlsx.js          # builds the styled Import + Summary workbook (ExcelJS)
+  cardinal-app.js           # UI controller (PDF read via pdf.js, GL via SheetJS)
+  core.js / xlsx-build.js / app.js   # the deposit tool's logic
+  styles.css                # shared GATP styling
+vendor/
+  pdf.min.js, pdf.worker.min.js  # pdf.js — reads the invoice PDF text layer
+  xlsx.full.min.js               # SheetJS — reads the GL (.csv/.xls/.xlsx)
+  exceljs.min.js                 # ExcelJS — writes the styled workbook
+test/
+  cardinal-core.test.js     # parsing + GL lookup, checked against the 7 samples
+  cardinal-xlsx.test.js     # workbook + CSV shape
+  cardinal-e2e.js           # optional full browser run (Playwright)
+```
+
+## Tests
+
+```bash
+npm test          # Node unit tests (parsing, GL lookup, workbook, CSV)
+```
+
+The unit tests validate the logic against the seven sample invoices and the
+Sagebrush General Ledger fixtures in `test/fixtures/`.
+
+Optional end-to-end browser check (needs Chromium + `playwright-core`):
+
+```bash
+CARDINAL_SAMPLES=/path/to/samples CHROME_PATH=/path/to/chrome \
+  node test/cardinal-e2e.js
+```
 
 ## Deploy
 
@@ -66,20 +120,9 @@ It's a static site — host the folder anywhere:
 
 - **GitHub Pages:** repo → Settings → Pages → deploy from this branch, root.
 - **Any static host / intranet:** copy the folder and serve it.
-- **Local:** just open `index.html`, or run `python3 -m http.server` in the folder.
+- **Local:** run `python3 -m http.server` in the folder and open the page.
+  (pdf.js uses a web worker, so serve over `http://` rather than opening the
+  file directly.)
 
-No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
-[ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
-`vendor/` so the page works fully offline.
-
-## Project layout
-
-```
-index.html              # the page
-assets/styles.css       # GATP styling
-assets/core.js          # SOP logic (parsing, TRN, customer mapping) — DOM-free, unit-testable
-assets/xlsx-build.js    # builds the styled 3-sheet workbook (ExcelJS)
-assets/app.js           # UI controller (file reading, review table, download)
-vendor/xlsx.full.min.js # SheetJS (reads .csv/.xls/.xlsx)
-vendor/exceljs.min.js   # ExcelJS (writes styled .xlsx with formulas & comments)
-```
+No build step. All libraries are vendored in `vendor/` so the page works fully
+offline.

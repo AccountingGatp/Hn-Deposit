@@ -1,0 +1,13 @@
+{
+  "name": "gatp-qbo-import-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-browser GATP tools that turn source documents into QuickBooks Online import files: Cardinal bills → QBO bill import, and bank deposits → QBO deposit import.",
+  "scripts": {
+    "test": "node test/cardinal-core.test.js && node test/cardinal-xlsx.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.62.0"
+  },
+  "license": "UNLICENSED"
+}
