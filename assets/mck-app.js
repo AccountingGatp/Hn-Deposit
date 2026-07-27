@@ -10,7 +10,10 @@
   const Core = window.MckCore;
 
   if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    // Defaults to the vendored worker (offline); a host page may override it
+    // (e.g. a CDN URL) by setting window.MCK_PDF_WORKER before this script.
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      window.MCK_PDF_WORKER || 'vendor/pdf.worker.min.js';
   }
 
   const state = { pdfs: [], gl: null, results: [] };
@@ -165,7 +168,7 @@
         const disp = (c === 'amount' && typeof v === 'number') ? money(v) : escapeHtml(String(v));
         return '<td' + cls + '>' + disp + '</td>';
       }).join('');
-      const rowCls = res.needsReview ? ' class="dragover"' : '';
+      const rowCls = res.needsReview ? ' class="needs"' : '';
       return '<tr' + rowCls + '><td>' + (i + 1) + '</td>' + cells + '</tr>';
     }).join('');
     $('procTable').innerHTML = head + body;

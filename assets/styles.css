@@ -139,3 +139,10 @@ table.data select.unset { border-color: var(--warn); background: #fff3f3; }
 .assump ul { margin:6px 0 0; padding-left: 20px; }
 .footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
 .footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+.footer a { color: var(--navy); }
+
+/* Status colours (used by the McKesson tool for flagged values) */
+.tile .v.ok { color: var(--ok); }
+.tile .v.bad { color: var(--warn); }
+table.data td.bad { color: var(--warn); font-weight: 700; }
+table.data tr.needs td { background: #fff7ed !important; }
