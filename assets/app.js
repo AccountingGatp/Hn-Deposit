@@ -247,11 +247,14 @@
     drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) handler(e.dataTransfer.files); });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function init() {
     wireDrop('dropBank', 'bankInput', addBankFiles);
     wireDrop('dropPay', 'payInput', addPayFiles);
     $('processBtn').addEventListener('click', process);
     $('downloadBtn').addEventListener('click', download);
     refreshReady();
-  });
+  }
+  // Scripts load async (loader chain), so the DOM may already be ready.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

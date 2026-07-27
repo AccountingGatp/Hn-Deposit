@@ -89,12 +89,41 @@
     </div>
   </main>
 
-  <!-- Vendored libraries (no CDN) -->
-  <script src="vendor/xlsx.full.min.js"></script>
-  <script src="vendor/exceljs.min.js"></script>
-  <!-- App logic -->
-  <script src="assets/core.js"></script>
-  <script src="assets/xlsx-build.js"></script>
-  <script src="assets/app.js"></script>
+  <!--
+    Libraries load local-first (vendor/, fully offline when self-hosted) and
+    fall back to a pinned CDN if the local copy is absent (e.g. the Vercel
+    deploy ships only the app source). Only library CODE is fetched — no
+    financial data ever leaves the browser.
+  -->
+  <script>
+    (function () {
+      function load(src) {
+        return new Promise(function (res, rej) {
+          var s = document.createElement('script');
+          s.src = src; s.onload = res; s.onerror = function () { rej(src); };
+          document.head.appendChild(s);
+        });
+      }
+      function loadWithFallback(local, cdn) {
+        return load(local).catch(function () { return load(cdn); });
+      }
+      var XLSX_CDN = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      var EXCEL_CDN = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+      Promise.all([
+        loadWithFallback('vendor/xlsx.full.min.js', XLSX_CDN),
+        loadWithFallback('vendor/exceljs.min.js', EXCEL_CDN)
+      ]).then(function () {
+        return load('assets/core.js');
+      }).then(function () {
+        return load('assets/xlsx-build.js');
+      }).then(function () {
+        return load('assets/app.js');
+      }).catch(function (src) {
+        document.body.insertAdjacentHTML('afterbegin',
+          '<div style="margin:16px;padding:14px;border-radius:8px;background:#fdeceb;color:#c0392b;font:14px Arial">' +
+          '⚠ Could not load a required script (' + src + '). Check your network connection and reload.</div>');
+      });
+    })();
+  </script>
 </body>
 </html>
