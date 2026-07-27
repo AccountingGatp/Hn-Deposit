@@ -16,9 +16,11 @@
     fmt2: function (n) { return isNaN(n) ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
   };
 
-  // pdf.js worker (vendored, offline)
+  // pdf.js worker — vendored (offline) by default; a host page may point this
+  // at another location (e.g. a CDN) by setting window.CARDINAL_PDF_WORKER first.
   if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      window.CARDINAL_PDF_WORKER || 'vendor/pdf.worker.min.js';
   }
 
   // ---------- PDF extraction ----------
