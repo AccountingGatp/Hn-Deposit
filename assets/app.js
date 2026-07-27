@@ -1,302 +1,257 @@
-/* app.js — UI controller. Ties the DOM to BDCore (logic) and BDXlsx (workbook). */
+/* ============================================================================
+ * app.js — UI controller. File reading, book/entity assignment, review, download.
+ * ==========================================================================*/
 (function () {
   'use strict';
+  var Core = window.HNCore, Xlsx = window.HNXlsx;
 
-  const $ = (id) => document.getElementById(id);
-  const state = {
-    bankRows: null,     // [{date, description, amountRaw}]
-    bankName: '',
-    customers: null,    // [names]
-    custName: '',
-    result: null,       // BDCore.process output
-    dateLabel: '',
-    fmt2: (n) => (isNaN(n) ? '' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })),
-  };
+  var BOOK_OPTS = Core.ENTITIES.map(function (e) { return { key: e.key, name: e.name }; });
+  var ENTITY_OPTS = BOOK_OPTS.concat([{ key: Core.ROSEFF.key, name: Core.ROSEFF.name }]);
 
-  // ---------- CSV parsing (RFC-4180-ish) ----------
-  function parseCSV(text) {
-    const rows = [];
-    let row = [], field = '', i = 0, q = false;
-    while (i < text.length) {
-      const c = text[i];
-      if (q) {
-        if (c === '"') {
-          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
-          q = false; i++; continue;
-        }
-        field += c; i++; continue;
-      }
-      if (c === '"') { q = true; i++; continue; }
-      if (c === ',') { row.push(field); field = ''; i++; continue; }
-      if (c === '\r') { i++; continue; }
-      if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
-      field += c; i++;
-    }
-    if (field.length || row.length) { row.push(field); rows.push(row); }
-    return rows.filter((r) => r.some((v) => String(v).trim() !== ''));
+  var bankFiles = [];   // {id, file, name, book, rows|null, error}
+  var payFiles = [];    // {id, file, name, entityKey, rows|null, error}
+  var result = null, workbookParams = null, activeJe = 'HN';
+  var uid = 0;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(n) { return (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  /* ---- read a file into array-of-arrays ---------------------------------*/
+  function readRows(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Could not read ' + file.name)); };
+      reader.onload = function (e) {
+        try {
+          var wb = XLSX.read(e.target.result, { type: 'array' });
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          resolve(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }));
+        } catch (err) { reject(new Error('Could not parse ' + file.name + ': ' + err.message)); }
+      };
+      reader.readAsArrayBuffer(file);
+    });
   }
 
-  function findCol(headers, candidates) {
-    const H = headers.map((h) => String(h).trim().toLowerCase());
-    for (const cand of candidates) {
-      const idx = H.findIndex((h) => h === cand);
-      if (idx !== -1) return idx;
-    }
-    for (const cand of candidates) {
-      const idx = H.findIndex((h) => h.indexOf(cand) !== -1);
-      if (idx !== -1) return idx;
-    }
-    return -1;
+  /* ---- bank files -------------------------------------------------------*/
+  function addBankFiles(list) {
+    Array.prototype.forEach.call(list, function (file) {
+      var guess = Core.resolveEntity(file.name);
+      var rec = { id: ++uid, file: file, name: file.name, book: guess && guess.key !== 'ROSEFF' ? guess.key : 'HN', rows: null, error: null };
+      bankFiles.push(rec);
+      readRows(file).then(function (rows) { rec.rows = rows; renderBank(); refreshReady(); })
+        .catch(function (err) { rec.error = err.message; renderBank(); refreshReady(); });
+    });
+    renderBank(); refreshReady();
   }
+  function renderBank() { renderList($('bankList'), bankFiles, BOOK_OPTS, 'book', removeBank); }
+  function removeBank(id) { bankFiles = bankFiles.filter(function (r) { return r.id !== id; }); renderBank(); refreshReady(); }
 
-  function rowsToBank(matrix) {
-    if (!matrix.length) throw new Error('The bank file appears to be empty.');
-    const headers = matrix[0];
-    const di = findCol(headers, ['posted date', 'date']);
-    const desci = findCol(headers, ['full description', 'description', 'memo', 'details']);
-    const ai = findCol(headers, ['amount', 'value']);
-    if (di === -1 || desci === -1 || ai === -1) {
-      throw new Error('Could not find the required columns. Expected headers like "Posted Date", "Full description", "Amount". Found: ' + headers.join(', '));
-    }
-    const out = [];
-    for (let r = 1; r < matrix.length; r++) {
-      const row = matrix[r];
-      const date = (row[di] ?? '').toString().trim();
-      const description = (row[desci] ?? '').toString().trim();
-      const amountRaw = (row[ai] ?? '').toString().trim();
-      if (date === '' && description === '' && amountRaw === '') continue;
-      out.push({ date, description, amountRaw });
-    }
-    return out;
+  /* ---- payment files ----------------------------------------------------*/
+  function addPayFiles(list) {
+    Array.prototype.forEach.call(list, function (file) {
+      var guess = Core.resolveEntity(file.name);
+      var rec = { id: ++uid, file: file, name: file.name, entityKey: guess ? guess.key : 'HN', rows: null, error: null };
+      payFiles.push(rec);
+      readRows(file).then(function (rows) { rec.rows = rows; renderPay(); refreshReady(); })
+        .catch(function (err) { rec.error = err.message; renderPay(); refreshReady(); });
+    });
+    renderPay(); refreshReady();
   }
+  function renderPay() { renderList($('payList'), payFiles, ENTITY_OPTS, 'entityKey', removePay); }
+  function removePay(id) { payFiles = payFiles.filter(function (r) { return r.id !== id; }); renderPay(); refreshReady(); }
 
-  function sheetToMatrix(file, cb, onErr) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const wb = XLSX.read(e.target.result, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
-        cb(matrix.filter((r) => r.some((v) => String(v).trim() !== '')));
-      } catch (err) { onErr(err); }
-    };
-    reader.onerror = () => onErr(new Error('Could not read the file.'));
-    reader.readAsArrayBuffer(file);
-  }
-
-  // ---------- File handlers ----------
-  function handleBank(file) {
-    state.bankName = file.name;
-    $('bankFileName').textContent = '✓ ' + file.name;
-    const ext = file.name.split('.').pop().toLowerCase();
-    const done = (matrix) => {
-      try { state.bankRows = rowsToBank(matrix); showErr(''); }
-      catch (e) { state.bankRows = null; showErr(e.message); }
-      refreshReady();
-    };
-    if (ext === 'csv') {
-      const reader = new FileReader();
-      reader.onload = (e) => done(parseCSV(e.target.result));
-      reader.onerror = () => showErr('Could not read the bank CSV.');
-      reader.readAsText(file);
-    } else {
-      sheetToMatrix(file, done, (e) => { showErr(e.message); });
-    }
-  }
-
-  function handleCust(file) {
-    state.custName = file.name;
-    $('custFileName').textContent = '✓ ' + file.name;
-    sheetToMatrix(file, (matrix) => {
-      try {
-        if (!matrix.length) throw new Error('Customers file is empty.');
-        const ni = findCol(matrix[0], ['name', 'customer', 'display name']);
-        const col = ni === -1 ? 0 : ni;
-        const names = [];
-        for (let r = 1; r < matrix.length; r++) {
-          const v = (matrix[r][col] ?? '').toString().trim();
-          if (v) names.push(v);
-        }
-        if (!names.length) throw new Error('No customer names found in the Customers file.');
-        state.customers = names;
-        showErr('');
-      } catch (e) { state.customers = null; showErr(e.message); }
-      refreshReady();
-    }, (e) => { showErr(e.message); });
+  /* ---- shared list renderer --------------------------------------------*/
+  function renderList(container, files, opts, field, onRemove) {
+    container.innerHTML = '';
+    files.forEach(function (rec) {
+      var row = document.createElement('div');
+      row.className = 'fileitem' + (rec.error ? ' bad' : '');
+      var status = rec.error ? '<span class="fi-err">⚠ ' + esc(rec.error) + '</span>'
+        : (rec.rows ? '<span class="fi-ok">✓ loaded</span>' : '<span class="fi-load">reading…</span>');
+      var sel = '<select data-id="' + rec.id + '" class="fi-sel">' + opts.map(function (o) {
+        return '<option value="' + o.key + '"' + (rec[field] === o.key ? ' selected' : '') + '>' + esc(o.name) + '</option>';
+      }).join('') + '</select>';
+      row.innerHTML = '<div class="fi-name" title="' + esc(rec.name) + '">📄 ' + esc(rec.name) + '</div>' +
+        '<div class="fi-mid">' + sel + '</div>' +
+        '<div class="fi-status">' + status + '</div>' +
+        '<button class="fi-x" data-rm="' + rec.id + '" title="Remove">✕</button>';
+      container.appendChild(row);
+    });
+    container.querySelectorAll('.fi-sel').forEach(function (s) {
+      s.addEventListener('change', function () {
+        var id = +s.getAttribute('data-id');
+        var rec = files.filter(function (r) { return r.id === id; })[0];
+        if (rec) rec[field] = s.value;
+      });
+    });
+    container.querySelectorAll('.fi-x').forEach(function (b) {
+      b.addEventListener('click', function () { onRemove(+b.getAttribute('data-rm')); });
+    });
   }
 
   function refreshReady() {
-    const ok = state.bankRows && state.bankRows.length && state.customers && state.customers.length;
-    $('processBtn').disabled = !ok;
-    $('readyHint').textContent = ok
-      ? state.bankRows.length + ' bank rows · ' + state.customers.length + ' customers loaded.'
-      : 'Upload both files to enable.';
+    var bankOk = bankFiles.length && bankFiles.every(function (r) { return r.rows && !r.error; });
+    var payOk = payFiles.length && payFiles.every(function (r) { return r.rows && !r.error; });
+    var loading = bankFiles.some(function (r) { return !r.rows && !r.error; }) || payFiles.some(function (r) { return !r.rows && !r.error; });
+    var ready = bankOk && payOk && !loading;
+    $('processBtn').disabled = !ready;
+    $('readyHint').textContent = loading ? 'Reading files…'
+      : (!bankFiles.length ? 'Add at least one bank register.'
+        : (!payFiles.length ? 'Add at least one payment export.'
+          : (ready ? 'Ready — click to build.' : 'Fix the flagged files above.')));
   }
 
-  function showErr(msg) {
-    const box = $('errBox');
-    if (!msg) { box.classList.add('hidden'); box.textContent = ''; return; }
-    box.classList.remove('hidden'); box.textContent = '⚠ ' + msg;
-  }
-
-  // ---------- Process ----------
-  function runProcess() {
-    showErr('');
-    const startSNo = parseInt($('startSNo').value, 10);
-    if (isNaN(startSNo)) { showErr('Please enter a valid Starting SNo.'); return; }
-    const accounts = $('accounts').value.trim();
-    if (!accounts) { showErr('Please enter the Accounts value.'); return; }
-    const klass = $('klass').value.trim();
-
-    const res = BDCore.process(state.bankRows, state.customers, { startSNo, accounts, klass });
-    state.dateLabel = BDCore.dateRange(state.bankRows).label;
-    state.result = res;
-    state.opts = { accounts, klass, client: ($('client').value.trim() || 'Client') };
-
-    renderResults();
-    $('resultsCard').classList.remove('hidden');
-    $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  // ---------- Rendering ----------
-  function bankNet() {
-    return state.bankRows.reduce((a, b) => a + (BDCore.parseAmount(b.amountRaw) || 0), 0);
-  }
-
-  function renderResults() {
-    const r = state.result;
-    const procTotal = r.processed.reduce((a, b) => a + b.amount, 0);
-    const npTotal = r.notProcessed.reduce((a, b) => a + b.amount, 0);
-    const net = bankNet();
-    const check = Math.abs(procTotal + npTotal - net) < 0.005;
-    const unassigned = r.processed.filter((p) => !p.customer).length;
-
-    // tiles
-    $('tiles').innerHTML = [
-      tile('Rows processed', r.processed.length),
-      tile('Total deposited', '$' + state.fmt2(procTotal), 'good'),
-      tile('Left / not processed', r.notProcessed.length),
-      tile('Reconciles', check ? 'OK' : 'MISMATCH', check ? 'good' : 'warnv'),
-    ].join('');
-
-    // assumptions
-    const ab = $('assumpBox');
-    if (r.assumptions && r.assumptions.length) {
-      ab.classList.remove('hidden');
-      ab.innerHTML = '<b>Customer-mapping assumptions applied</b> (names chosen only from your Customers list):<ul>' +
-        r.assumptions.map((a) => '<li>(' + a.count + ') ' + esc(a.note) + '</li>').join('') + '</ul>';
-    } else { ab.classList.add('hidden'); }
-
-    // reconciliation table
-    const debits = r.notProcessed.filter((n) => n.amount < 0);
-    const depNoTrn = r.notProcessed.filter((n) => n.amount >= 0);
-    const rec = [
-      ['Total transactions in bank file (' + (state.dateLabel || 'range') + ')', state.bankRows.length, net],
-      ['Processed — deposits with TRN number', r.processed.length, procTotal],
-      ['Left / not processed', r.notProcessed.length, npTotal],
-      ['&nbsp;&nbsp;&nbsp;of which: debits / transfers out', debits.length, debits.reduce((a, b) => a + b.amount, 0)],
-      ['&nbsp;&nbsp;&nbsp;of which: deposits without TRN — manual entry', depNoTrn.length, depNoTrn.reduce((a, b) => a + b.amount, 0)],
-    ];
-    let recHtml = '<thead><tr><th>Particulars</th><th class="num">Count</th><th class="num">Amount</th></tr></thead><tbody>';
-    rec.forEach((row) => {
-      recHtml += '<tr><td>' + row[0] + '</td><td class="num">' + row[1] + '</td><td class="num">' + state.fmt2(row[2]) + '</td></tr>';
-    });
-    recHtml += '<tr><td><b>Check: Processed + Left = Bank file total</b></td><td class="num"></td><td class="num"><span class="badge ' +
-      (check ? 'ok">✓ OK' : 'bad">✗ MISMATCH') + '</span></td></tr></tbody>';
-    $('reconTable').innerHTML = recHtml;
-
-    // processed table (with editable customer selects)
-    $('procCount').textContent = r.processed.length;
-    const opts = state.customers.slice().sort((a, b) => a.localeCompare(b));
-    let ph = '<thead><tr><th>SNo.</th><th>Date</th><th>Customer name</th><th>Accounts</th><th>Description (TRN)</th><th class="num">Amount</th><th>Memo</th><th>Class</th></tr></thead><tbody>';
-    r.processed.forEach((p, idx) => {
-      const unset = !p.customer;
-      const sel = '<select data-idx="' + idx + '" class="custSel' + (unset ? ' unset' : '') + '">' +
-        '<option value="">— select —</option>' +
-        opts.map((n) => '<option' + (n === p.customer ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
-        '</select>';
-      ph += '<tr class="' + (unset ? 'needs' : '') + '">' +
-        '<td>' + p.sno + '</td><td>' + esc(p.date) + '</td><td>' + sel + '</td>' +
-        '<td>' + esc(state.opts.accounts) + '</td><td>' + esc(p.description) + '</td>' +
-        '<td class="num">' + state.fmt2(p.amount) + '</td><td>' + esc(p.memo) + '</td>' +
-        '<td>' + esc(state.opts.klass) + '</td></tr>';
-    });
-    ph += '</tbody>';
-    $('procTable').innerHTML = ph;
-    Array.prototype.forEach.call(document.querySelectorAll('.custSel'), (s) => {
-      s.addEventListener('change', function () {
-        const i = parseInt(this.getAttribute('data-idx'), 10);
-        state.result.processed[i].customer = this.value || null;
-        state.result.processed[i].matched = !!this.value;
-        this.classList.toggle('unset', !this.value);
-        this.closest('tr').classList.toggle('needs', !this.value);
-        updateDlBadge();
-      });
-    });
-
-    // not processed table
-    $('npCount').textContent = r.notProcessed.length;
-    let nh = '<thead><tr><th>Date</th><th>Bank Description</th><th class="num">Amount</th><th>Reason</th></tr></thead><tbody>';
-    r.notProcessed.forEach((n) => {
-      nh += '<tr><td>' + esc(n.date) + '</td><td>' + esc(n.description) + '</td>' +
-        '<td class="num">' + state.fmt2(n.amount) + '</td><td class="reason">' + esc(n.reason) + '</td></tr>';
-    });
-    nh += '</tbody>';
-    $('npTable').innerHTML = nh;
-
-    updateDlBadge();
-  }
-
-  function updateDlBadge() {
-    const left = state.result.processed.filter((p) => !p.customer).length;
-    const b = $('dlBadge');
-    if (left > 0) { b.className = 'badge bad'; b.textContent = left + ' row(s) still need a customer'; }
-    else { b.className = 'badge ok'; b.textContent = '✓ All rows have a customer'; }
-  }
-
-  function tile(k, v, cls) {
-    return '<div class="tile ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
-  }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  // ---------- Download ----------
-  async function download() {
+  /* ---- process ----------------------------------------------------------*/
+  function process() {
+    hideErr();
     try {
-      const r = state.result;
-      const wb = BDXlsx.buildWorkbook(ExcelJS, {
-        processed: r.processed, notProcessed: r.notProcessed,
-        assumptions: r.assumptions, dateLabel: state.dateLabel,
-      }, state.opts);
-      const buf = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const range = (state.dateLabel || '').replace(/\//g, '-').replace(/\s+/g, '');
-      const name = (state.opts.client || 'Client').replace(/[^\w\-]+/g, '_') +
-        '_QBO_Deposit_Import_' + (range || 'export') + '.xlsx';
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = name; document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
-    } catch (e) {
-      showErr('Could not build the workbook: ' + e.message);
+      var deposits = [], noRef = [], bankBooks = {};
+      bankFiles.forEach(function (rec) {
+        var book = (Core.entityByKey(rec.book) || {}).name || 'Healthnomics';
+        bankBooks[book] = true;
+        var parsed = Core.parseBank(rec.rows, book);
+        deposits = deposits.concat(parsed.deposits);
+        noRef = noRef.concat(parsed.noRef);
+      });
+      if (!deposits.length) throw new Error('No deposit rows (positive credit amounts) were found in the bank file(s).');
+
+      var setsByEntity = {}, entityNames = {};
+      payFiles.forEach(function (rec) {
+        var ent = Core.entityByKey(rec.entityKey);
+        var payments = Core.parsePayments(rec.rows);
+        entityNames[ent.name] = true;
+        if (!setsByEntity[ent.key]) setsByEntity[ent.key] = { entityKey: ent.key, name: ent.name, payments: [] };
+        setsByEntity[ent.key].payments = setsByEntity[ent.key].payments.concat(payments);
+      });
+      var paymentSets = Object.keys(setsByEntity).map(function (k) { return setsByEntity[k]; });
+
+      result = Core.build({ deposits: deposits, noRef: noRef, paymentSets: paymentSets });
+      workbookParams = { bankBooks: Object.keys(bankBooks), entities: Object.keys(entityNames) };
+      renderResults();
+      $('resultsCard').classList.remove('hidden');
+      $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      showErr(err.message);
     }
   }
 
-  // ---------- Wire up ----------
-  function wireDrop(dropId, inputId, handler) {
-    const drop = $(dropId), input = $(inputId);
-    input.addEventListener('change', (e) => { if (e.target.files[0]) handler(e.target.files[0]); });
-    ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
-    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('dragover'); }));
-    drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
+  /* ---- render results ---------------------------------------------------*/
+  function renderResults() {
+    var s = result.summary;
+    // tiles
+    var tiles = [
+      { label: 'Deposits', value: s.depositCount, sub: '$' + fmt(s.totalDeposits) },
+      { label: 'Allocated', value: '$' + fmt(s.allocGrand), sub: s.matchedPaymentCount + ' payments matched' },
+      { label: 'Difference', value: '$' + fmt(s.diffTotal), sub: s.diffFlags.length + ' rows flagged', tone: s.diffFlags.length ? 'warn' : 'ok' },
+      { label: 'Recon', value: s.reconOk ? 'OK' : 'MISMATCH', sub: 'Alloc + Diff = Deposits', tone: s.reconOk ? 'ok' : 'bad' },
+      { label: 'JE balance', value: s.jeAllBalanced ? 'OK' : 'FAIL', sub: 'every JN nets to 0.00', tone: s.jeAllBalanced ? 'ok' : 'bad' },
+      { label: 'No-Ref', value: s.noRefCount, sub: 'manual review', tone: s.noRefCount ? 'warn' : 'ok' }
+    ];
+    $('tiles').innerHTML = tiles.map(function (t) {
+      return '<div class="tile ' + (t.tone || '') + '"><div class="tv">' + esc(t.value) + '</div>' +
+        '<div class="tl">' + esc(t.label) + '</div><div class="ts">' + esc(t.sub) + '</div></div>';
+    }).join('');
+
+    // checks table
+    var checks = [
+      ['Total bank deposits', '$' + fmt(s.totalDeposits), ''],
+      ['Sum of 8 allocation columns', '$' + fmt(s.allocGrand), ''],
+      ['Total Difference', '$' + fmt(s.diffTotal), ''],
+      ['Alloc + Difference = Deposits', s.reconOk ? 'OK' : 'MISMATCH', s.reconOk ? 'ok' : 'bad'],
+      ['Every Journal No nets to 0.00', s.jeAllBalanced ? 'OK' : ('FAILED (' + s.jeBalanceIssues.length + ')'), s.jeAllBalanced ? 'ok' : 'bad'],
+      ['Deposits with Difference ≠ 0', s.diffFlags.length + '', s.diffFlags.length ? 'warn' : 'ok'],
+      ['Refs matched in >1 entity (shared)', s.sharedRefs.length + '', ''],
+      ['Matched payments in ignored accounts', Object.keys(s.ignoredAccounts).length + '', Object.keys(s.ignoredAccounts).length ? 'warn' : '']
+    ];
+    $('checkTable').innerHTML = '<thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>' +
+      checks.map(function (c) {
+        return '<tr><td>' + esc(c[0]) + '</td><td class="chk ' + c[2] + '">' + esc(c[1]) + '</td></tr>';
+      }).join('') + '</tbody>';
+
+    // Dataformat preview
+    $('dfCount').textContent = '(' + result.dataformat.length + ' rows — showing up to 100)';
+    var dfHead = ['JN', 'Date', 'Book', 'Reference', 'Deposit'].concat(Core.ALLOC_COLUMNS).concat(['Difference']);
+    var dfBody = result.dataformat.slice(0, 100).map(function (r) {
+      var cells = ['<td>' + r.jn + '</td>', '<td>' + esc(r.date) + '</td>', '<td>' + esc(r.book) + '</td>',
+        '<td class="mono">' + esc(r.ref || '—') + '</td>', '<td class="num">' + fmt(r.deposit) + '</td>'];
+      Core.ALLOC_COLUMNS.forEach(function (c) { cells.push('<td class="num">' + (r[c] ? fmt(r[c]) : '') + '</td>'); });
+      var dc = Math.abs(r.difference) >= 0.005 ? ' class="num flag"' : ' class="num"';
+      cells.push('<td' + dc + '>' + fmt(r.difference) + '</td>');
+      return '<tr>' + cells.join('') + '</tr>';
+    }).join('');
+    $('dfTable').innerHTML = '<thead><tr>' + dfHead.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + dfBody + '</tbody>';
+
+    // JE tabs
+    $('jeTabs').innerHTML = Core.ENTITIES.map(function (e) {
+      var n = result.jeSheets[e.key].length;
+      return '<button class="jetab' + (e.key === activeJe ? ' active' : '') + '" data-je="' + e.key + '">' +
+        esc(e.name) + ' <span class="cnt">' + n + '</span></button>';
+    }).join('');
+    $('jeTabs').querySelectorAll('.jetab').forEach(function (b) {
+      b.addEventListener('click', function () { activeJe = b.getAttribute('data-je'); renderResults(); });
+    });
+    renderJe();
+
+    // flags
+    var flags = [];
+    if (s.sharedRefs.length) flags.push('<b>Shared references (' + s.sharedRefs.length + '):</b> ' +
+      s.sharedRefs.slice(0, 12).map(function (x) { return esc(x.ref) + ' (' + esc(x.entities.join(', ')) + ')'; }).join('; ') + (s.sharedRefs.length > 12 ? ' …' : ''));
+    var ig = Object.keys(s.ignoredAccounts);
+    if (ig.length) flags.push('<b>Ignored deposit-to accounts:</b> ' + ig.map(function (a) { return esc(a) + ' (' + s.ignoredAccounts[a].count + ' pmts, $' + fmt(s.ignoredAccounts[a].amount) + ')'; }).join('; '));
+    if (flags.length) { $('flagsBox').innerHTML = flags.join('<br>'); $('flagsBox').classList.remove('hidden'); }
+    else $('flagsBox').classList.add('hidden');
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    wireDrop('dropBank', 'bankInput', handleBank);
-    wireDrop('dropCust', 'custInput', handleCust);
-    $('processBtn').addEventListener('click', runProcess);
+  function renderJe() {
+    var lines = result.jeSheets[activeJe];
+    var head = ['JN', 'Date', 'Memo', 'Account', 'Amount', 'Book Name', 'Book', 'Difference'];
+    if (!lines.length) {
+      $('jeTable').innerHTML = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+        '</tr></thead><tbody><tr><td colspan="' + head.length + '" class="empty">No intercompany entries — this entity had no money landing in another book’s bank.</td></tr></tbody>';
+      return;
+    }
+    var body = lines.slice(0, 200).map(function (l) {
+      return '<tr><td>' + l.journalNo + '</td><td>' + esc(l.date) + '</td><td class="mono">' + esc(l.memo) + '</td>' +
+        '<td>' + esc(l.account) + '</td><td class="num ' + (l.amount < 0 ? 'neg' : 'pos') + '">' + fmt(l.amount) + '</td>' +
+        '<td>' + esc(l.bookName) + '</td><td>' + esc(l.book) + '</td><td class="num">' + fmt(l.difference) + '</td></tr>';
+    }).join('');
+    $('jeTable').innerHTML = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody>';
+  }
+
+  /* ---- download ---------------------------------------------------------*/
+  function download() {
+    if (!result) return;
+    $('dlBadge').textContent = 'Building…';
+    var wb = Xlsx.buildWorkbook(result, workbookParams);
+    wb.xlsx.writeBuffer().then(function (buf) {
+      var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var name = 'Healthnomics_Deposit_Allocation_' + stamp() + '.xlsx';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      $('dlBadge').textContent = '✓ ' + name;
+    }).catch(function (err) { $('dlBadge').textContent = ''; showErr('Could not build workbook: ' + err.message); });
+  }
+  function stamp() { var d = new Date(); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+
+  function showErr(msg) { var b = $('errBox'); b.textContent = '⚠ ' + msg; b.classList.remove('hidden'); }
+  function hideErr() { $('errBox').classList.add('hidden'); }
+
+  /* ---- drag & drop ------------------------------------------------------*/
+  function wireDrop(dropId, inputId, handler) {
+    var drop = $(dropId), input = $(inputId);
+    input.addEventListener('change', function () { if (input.files.length) { handler(input.files); input.value = ''; } });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) handler(e.dataTransfer.files); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    wireDrop('dropBank', 'bankInput', addBankFiles);
+    wireDrop('dropPay', 'payInput', addPayFiles);
+    $('processBtn').addEventListener('click', process);
     $('downloadBtn').addEventListener('click', download);
+    refreshReady();
   });
 })();
