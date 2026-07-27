@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>McKesson Bills → QBO Import Sheet | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn McKesson invoice PDFs + a General Ledger into a QuickBooks Online bill-import workbook. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>McKesson Bills → QBO Import Sheet</h1>
+          <p>Drop in your McKesson invoice PDFs + the General Ledger → get a QuickBooks-ready bill-import workbook.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: files -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your files</h2>
+      <p class="hint">Select <b>one or many</b> McKesson invoice PDFs, plus the <b>General Ledger</b> workbook that contains the customer-number mappings (Name = McKesson, Memo/Description begins with the account number).</p>
+      <div class="drops">
+        <label class="drop" id="dropPdf">
+          <div class="ico">🧾</div>
+          <div class="t">McKesson invoices</div>
+          <div class="s">.pdf — select multiple</div>
+          <div class="file" id="pdfFileName"></div>
+          <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple />
+        </label>
+        <label class="drop" id="dropGl">
+          <div class="ico">📒</div>
+          <div class="t">General Ledger</div>
+          <div class="s">.xls or .xlsx</div>
+          <div class="file" id="glFileName"></div>
+          <input type="file" id="glInput" accept=".xls,.xlsx" />
+        </label>
+      </div>
+    </section>
+
+    <!-- STEP 2: parameters -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Set defaults</h2>
+      <p class="hint">Used to fill any value the files don't provide. The GL always wins when it has a match.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="vendor">Vendor name</label>
+          <input type="text" id="vendor" value="McKesson Speciality Care Dist" />
+          <div class="sub">The QBO vendor these bills post to.</div>
+        </div>
+        <div class="field">
+          <label for="klass">Fallback Class</label>
+          <input type="text" id="klass" placeholder="e.g. CORPORATE" />
+          <div class="sub">Only used when the GL row has no class.</div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file name prefix</label>
+          <input type="text" id="client" value="Sagebrush" />
+          <div class="sub">Used in the output file name.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare import sheet</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Add invoices and the GL file to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Check the mapping, fix any flagged rows in Excel after download, then import into QuickBooks Online.</p>
+
+      <div class="tiles" id="tiles"></div>
+      <div class="assump hidden" id="assumpBox"></div>
+
+      <h3 class="section-title">Import preview — <span id="procCount"></span> rows
+        <span class="muted" style="font-weight:400;">(template column order)</span></h3>
+      <div class="tablewrap"><table class="data" id="procTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download QBO Import workbook (.xlsx)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · McKesson Bills → QBO Import · Runs offline in your browser ·
+      Also available: <a href="index.html">Bank Deposit → QBO Import</a> ·
+      Output: <code>&lt;Client&gt;_McKesson_Bills_QBO_Import.xlsx</code>
+    </div>
+  </main>
+
+  <!-- Vendored libraries (no CDN) -->
+  <script src="vendor/pdf.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/exceljs.min.js"></script>
+  <!-- App logic -->
+  <script src="assets/mck-core.js"></script>
+  <script src="assets/mck-xlsx.js"></script>
+  <script src="assets/mck-app.js"></script>
+</body>
+</html>
