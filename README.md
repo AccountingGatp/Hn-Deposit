@@ -45,7 +45,7 @@ header fields repeated on both so each row stands alone):
 | Invoice Date | Post Date (col W), `mm/dd/yyyy` |
 | Memo / Message / Product-Service Description | = Invoice Number |
 | Product/Service | Procedure Code (col BL) + " - " + Procedure Descr (col BM); Adjustment line prefixed `Adjustment - ` |
-| Product/Service Amount | Original = Fee (col BP); Adjustment = **−Fee × 67.67%**, `ROUND_HALF_UP`, `0.00` |
+| Product/Service Amount | Original = Fee (col BP); Adjustment = **−Fee × 66.67%**, `ROUND_HALF_UP`, `0.00` |
 | Product/Service Taxable | False |
 | Location Name | Place of Service Descr (col Y) |
 

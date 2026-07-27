@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
 
-  var ADJ_PCT = 0.6767; // Adjustment line = -Fee × 67.67%
+  var ADJ_PCT = 0.6667; // Adjustment line = -Fee × 66.67%
 
   // ---- Amounts -------------------------------------------------------------
   // Round HALF-UP (away from zero) to 2 decimals — matches Python Decimal
