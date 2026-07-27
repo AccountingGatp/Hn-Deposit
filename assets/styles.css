@@ -139,3 +139,24 @@ table.data select.unset { border-color: var(--warn); background: #fff3f3; }
 .assump ul { margin:6px 0 0; padding-left: 20px; }
 .footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
 .footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+
+/* Cross-tool nav in the header */
+.topnav { margin-top: 14px; display:flex; gap:8px; flex-wrap:wrap; }
+.topnav a {
+  color:#eaf0fb; text-decoration:none; font-size:12.5px; font-weight:700;
+  background: rgba(255,255,255,.10); padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.16);
+}
+.topnav a.active { background:#fff; color: var(--navy); border-color:#fff; }
+.topnav a:hover { background: rgba(255,255,255,.2); }
+
+/* Small inline link button (e.g. "remove") */
+.linkbtn { background:none; border:none; color: var(--navy); font-size:12px; font-weight:700; cursor:pointer; padding:0 2px; text-decoration:underline; }
+.linkbtn:hover { color: var(--warn); }
+
+/* Busy indicator */
+.busy { margin-top:14px; font-size:13.5px; color: var(--navy); font-weight:700; display:inline-flex; align-items:center; gap:8px; }
+.busy::before { content:''; width:14px; height:14px; border:2px solid #b9c4dc; border-top-color: var(--navy); border-radius:50%; display:inline-block; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg);} }
+
+.btn-alt { background:#eef2fb; color: var(--navy); }
+.btn-alt:hover { background:#e0e7f7; }

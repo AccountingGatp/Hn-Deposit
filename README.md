@@ -1,12 +1,77 @@
-# Bank Deposit → QBO Import Sheet
+# GATP → QBO Import Tools
 
-A self-service web page that turns a **bank deposits export** into a
-**QuickBooks Online–ready import workbook** with a built-in reconciliation —
+A small, self-hosted static site with two self-service tools that turn source
+documents into **QuickBooks Online–ready import files**. **Everything runs in the
+browser** — no server, and no financial data ever leaves the user's machine.
+
+| Page | Turns… | …into |
+|---|---|---|
+| [`index.html`](index.html) | a **bank deposits export** + Customers list | a QBO **deposit** import workbook (with reconciliation) |
+| [`amerisource.html`](amerisource.html) | **Amerisource/Cencora invoice PDFs** + a QuickBooks **General Ledger** | a QBO **Bill** import workbook (with review sheet) |
+
+The two pages share the same styling and vendored libraries; the header of each
+links to the other.
+
+---
+
+# 1 · Amerisource Bills → QBO Bill Import
+
+`amerisource.html` — records Amerisource/Cencora vendor bills, following the GATP
+SOP for processing Amerisource invoices.
+
+## How to use
+
+1. Open `amerisource.html`.
+2. **Step 1 — Upload**
+   - **Amerisource invoices** — drop one or more invoice **PDFs**, or a **`.zip`**
+     of them (Mac `__MACOSX`/dot-files and non-PDFs are ignored automatically).
+   - **General Ledger** — the client's QuickBooks **GL detail export**
+     (`.xls`/`.xlsx`). This is the reference that tells the tool, for each ship-to
+     program, which **Class**, **Category** (expense/COGS account), **memo** and
+     **mailing address** the client already uses.
+3. **Step 2 — Prepare** — set the client name (used only in the file name) and
+   click **Prepare Bill import**.
+4. **Step 3 — Review & download** — check the preview and the flagged rows, then
+   download the `.xlsx` (or a plain import `.csv`).
+
+## What the tool does (SOP rules)
+
+- **Extracts from each invoice PDF:** Invoice #, Invoice Date, Due Date, Total
+  Amount, and the **Customer (ship-to) Number** (e.g. `100564146 / 100564146`).
+  Due date falls back to invoice date + 30 days if the field can't be read.
+- **Looks the Customer Number up in the General Ledger.** For every Amerisource
+  `Bill`/`Vendor Credit` line whose memo begins with that number, it learns the
+  **Vendor**, the **Class** (most common wins; conflicts are flagged), the
+  **Category** (the expense/COGS account), and the **memo / mailing-address**
+  block — then reuses exactly what the client already uses.
+- **One row per invoice**, in the exact template column order:
+  `vendor name · mailing address · bill date · due date · bill no · category ·
+  description · amount · class · memo`.
+- **Never guesses silently.** Missing invoice fields, a customer number that
+  isn't in the GL, or an ambiguous Class are all flagged **`[REVIEW NEEDED]`**
+  (highlighted in the sheet and listed in the review panel).
+
+## Output workbook (2 sheets)
+
+- **Bill Import** — the exact 10 template columns, one row per invoice, ready to
+  drop into QBO (Saasant / Transaction Pro). Amounts are real numbers; any
+  `[REVIEW NEEDED]` cell is highlighted.
+- **Summary & Review** — per-invoice audit (Bill #, dates, amount, customer #,
+  program, class, category, matched?, flags) with a grand total and per-class
+  subtotals.
+
+A plain **`.csv`** of the Bill Import sheet is also downloadable.
+
+---
+
+# 2 · Bank Deposit → QBO Import Sheet
+
+`index.html` — a self-service web page that turns a **bank deposits export** into
+a **QuickBooks Online–ready import workbook** with a built-in reconciliation —
 following the GATP SOP *"Bank Deposit to QBO Import Sheet (with Reconciliation)."*
 
 Anyone on the team can open the page, drop in two files, set three values, and
-download a formatted `.xlsx`. **Everything runs in the browser** — no server, and
-no financial data ever leaves the user's machine.
+download a formatted `.xlsx`.
 
 ---
 
@@ -68,18 +133,29 @@ It's a static site — host the folder anywhere:
 - **Any static host / intranet:** copy the folder and serve it.
 - **Local:** just open `index.html`, or run `python3 -m http.server` in the folder.
 
-No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
-[ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
-`vendor/` so the page works fully offline.
+No build step. All libraries are vendored in `vendor/` so both pages work fully
+offline: [SheetJS](https://sheetjs.com) (reads `.csv/.xls/.xlsx`),
+[ExcelJS](https://github.com/exceljs/exceljs) (writes styled `.xlsx`),
+[pdf.js](https://mozilla.github.io/pdf.js/) (reads invoice PDFs) and
+[JSZip](https://stuk.github.io/jszip/) (reads a `.zip` of invoices).
 
 ## Project layout
 
 ```
-index.html              # the page
-assets/styles.css       # GATP styling
-assets/core.js          # SOP logic (parsing, TRN, customer mapping) — DOM-free, unit-testable
-assets/xlsx-build.js    # builds the styled 3-sheet workbook (ExcelJS)
-assets/app.js           # UI controller (file reading, review table, download)
-vendor/xlsx.full.min.js # SheetJS (reads .csv/.xls/.xlsx)
-vendor/exceljs.min.js   # ExcelJS (writes styled .xlsx with formulas & comments)
+index.html              # Bank Deposit → QBO page
+amerisource.html        # Amerisource Bills → QBO page
+assets/styles.css       # shared GATP styling
+
+assets/core.js          # Bank-deposit SOP logic (DOM-free, unit-testable)
+assets/xlsx-build.js    # Bank-deposit workbook builder (ExcelJS)
+assets/app.js           # Bank-deposit UI controller
+
+assets/ameri-core.js    # Amerisource logic: PDF-text & GL parsing, join, flags — DOM-free, testable
+assets/ameri-xlsx.js    # Amerisource workbook builder (Bill Import + Summary & Review)
+assets/ameri-app.js     # Amerisource UI controller (pdf.js / SheetJS / JSZip intake)
+
+vendor/xlsx.full.min.js # SheetJS  (reads .csv/.xls/.xlsx)
+vendor/exceljs.min.js   # ExcelJS  (writes styled .xlsx)
+vendor/pdf.min.js       # pdf.js   (reads invoice PDFs)  + pdf.worker.min.js
+vendor/jszip.min.js     # JSZip    (reads a .zip of invoices)
 ```

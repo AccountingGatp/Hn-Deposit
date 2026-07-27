@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Amerisource Bills → QBO Import | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3ERx%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn Amerisource/Cencora invoice PDFs + a QuickBooks General Ledger into a QBO-ready Bill import workbook. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Amerisource Bills → QBO Bill Import</h1>
+          <p>Drop Amerisource/Cencora invoice PDFs + your QuickBooks General Ledger → get a QuickBooks-ready Bill import file.</p>
+        </div>
+      </div>
+      <nav class="topnav">
+        <a href="index.html">🏦 Bank Deposit → QBO</a>
+        <a href="amerisource.html" class="active">💊 Amerisource Bills → QBO</a>
+      </nav>
+      <div class="privacy">🔒 Invoices &amp; GL are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: files -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload the invoices &amp; the General Ledger</h2>
+      <p class="hint">Drop one or more <b>Amerisource / Cencora invoice PDFs</b> (or a <b>.zip</b> of them). The <b>General Ledger</b> (QuickBooks GL detail export, <b>.xls/.xlsx</b>) is the reference that supplies each ship-to program's Class, Category, memo and mailing address.</p>
+      <div class="drops">
+        <label class="drop" id="dropInv">
+          <div class="ico">💊</div>
+          <div class="t">Amerisource invoices</div>
+          <div class="s">.pdf (multiple) or a .zip</div>
+          <div class="file" id="invFileName"></div>
+          <input type="file" id="invInput" accept=".pdf,.zip" multiple />
+        </label>
+        <label class="drop" id="dropGl">
+          <div class="ico">📒</div>
+          <div class="t">General Ledger</div>
+          <div class="s">.xls or .xlsx (QuickBooks GL detail)</div>
+          <div class="file" id="glFileName"></div>
+          <input type="file" id="glInput" accept=".xls,.xlsx" />
+        </label>
+      </div>
+      <div id="busy" class="busy hidden"></div>
+      <div id="intakeBox" class="hidden" style="margin-top:16px;"></div>
+      <div class="actions" style="margin-top:14px;">
+        <button class="btn btn-alt" id="clearInvBtn" type="button">Clear invoices</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: parameters -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Confirm &amp; prepare</h2>
+      <p class="hint">The tool matches each invoice's <b>Customer Number</b> to the General Ledger to fill in Vendor, Class, Category, Memo and Mailing address. Anything missing or ambiguous is flagged <b>[REVIEW NEEDED]</b>.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="client">Client / file name prefix</label>
+          <input type="text" id="client" value="Sagebrush Health" />
+          <div class="sub">Used only in the download file name.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare Bill import</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Add at least one invoice and the General Ledger to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Sheet 1 (<b>Bill Import</b>) is the import-ready file with the exact template columns. Sheet 2 (<b>Summary &amp; Review</b>) is your audit trail with per-class subtotals and flags.</p>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="assump" id="flagsBox" style="margin-top:16px;"></div>
+
+      <h3 class="section-title">Bill Import — preview</h3>
+      <div class="tablewrap"><table class="data" id="previewTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadXlsxBtn">⬇️ Download Bill Import workbook (.xlsx)</button>
+        <button class="btn btn-alt" id="downloadCsvBtn">⬇️ Download import CSV</button>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Amerisource Bills → QBO Bill Import · Runs offline in your browser ·
+      Output: <code>&lt;Client&gt;_QBO_Bill_Import_&lt;range&gt;.xlsx</code>
+    </div>
+  </main>
+
+  <!-- Vendored libraries (no CDN) -->
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/exceljs.min.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script src="vendor/pdf.min.js"></script>
+  <!-- App logic -->
+  <script src="assets/ameri-core.js"></script>
+  <script src="assets/ameri-xlsx.js"></script>
+  <script src="assets/ameri-app.js"></script>
+</body>
+</html>
