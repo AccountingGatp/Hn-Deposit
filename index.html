@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bank Deposit → QBO Import Sheet | GATP</title>
+  <title>Healthnomics Deposits → Allocation &amp; Intercompany JE | GATP</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='bold' fill='white' text-anchor='middle'%3E%24%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="Turn a bank deposits export into a QuickBooks Online import workbook with built-in reconciliation. Runs entirely in your browser." />
+  <meta name="description" content="Turn Phreesia / Remote / Loyale bank deposit registers plus entity payment exports into a Healthnomics deposit-allocation workbook with intercompany journal-entry import sheets. Runs entirely in your browser." />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
@@ -14,8 +14,8 @@
       <div class="brand">
         <div class="logo">GATP</div>
         <div>
-          <h1>Bank Deposit → QBO Import Sheet</h1>
-          <p>Upload a bank deposits export + your Customers list → get a QuickBooks-ready import workbook with reconciliation.</p>
+          <h1>Healthnomics Deposits → Allocation &amp; Intercompany JE</h1>
+          <p>Phreesia / Remote / Loyale deposit register + entity payment exports → allocation Dataformat and SaasAnt journal-import sheets.</p>
         </div>
       </div>
       <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
@@ -23,89 +23,94 @@
   </header>
 
   <main class="wrap">
-    <!-- STEP 1: files -->
+    <!-- STEP 1: bank register + settings -->
     <section class="card">
-      <h2><span class="step-n">1</span> Upload your two files</h2>
-      <p class="hint">Bank export must have columns <b>Posted Date</b>, <b>Full description</b>, <b>Amount</b>. Customers list must have a <b>Name</b> column (your QuickBooks customer master).</p>
+      <h2><span class="step-n">1</span> Bank deposit register</h2>
+      <p class="hint">One row per deposit — columns <b>Date</b>, a reference column (<b>Number</b> for Phreesia, or a <b>Description</b>), and the deposit <b>Amount</b>.</p>
       <div class="drops">
         <label class="drop" id="dropBank">
           <div class="ico">🏦</div>
-          <div class="t">Bank transactions</div>
+          <div class="t">Bank register</div>
           <div class="s">.csv, .xls or .xlsx</div>
           <div class="file" id="bankFileName"></div>
           <input type="file" id="bankInput" accept=".csv,.xls,.xlsx,text/csv" />
         </label>
-        <label class="drop" id="dropCust">
-          <div class="ico">👥</div>
-          <div class="t">Customers list</div>
-          <div class="s">.xls or .xlsx (QuickBooks export)</div>
-          <div class="file" id="custFileName"></div>
-          <input type="file" id="custInput" accept=".xls,.xlsx" />
-        </label>
+        <div class="grid-params" style="align-content:start;">
+          <div class="field">
+            <label for="channel">Deposit channel</label>
+            <select id="channel">
+              <option value="phreesia">Phreesia</option>
+              <option value="remote">Remote</option>
+              <option value="loyale">Loyale</option>
+            </select>
+            <div class="sub">Controls how the reference number is read from the register.</div>
+          </div>
+          <div class="field">
+            <label for="book">Bank register book</label>
+            <select id="book">
+              <option value="Healthnomics">Healthnomics</option>
+              <option value="Sagebrush">Sagebrush</option>
+              <option value="Hyson">Hyson</option>
+              <option value="SC-Old">SC-Old</option>
+            </select>
+            <div class="sub">The book whose bank account received these deposits.</div>
+          </div>
+          <div class="field">
+            <label for="startJN">Starting JN</label>
+            <input type="number" id="startJN" value="1" min="1" step="1" />
+            <div class="sub">Journal number of the first deposit (increments by 1).</div>
+          </div>
+          <div class="field">
+            <label for="client">Output name prefix</label>
+            <input type="text" id="client" value="Healthnomics" />
+            <div class="sub">Used in the download file name.</div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- STEP 2: parameters -->
+    <!-- STEP 2: entity payment exports -->
     <section class="card">
-      <h2><span class="step-n">2</span> Set the import parameters</h2>
-      <p class="hint">These are the same for every row of the import sheet.</p>
-      <div class="grid-params">
-        <div class="field">
-          <label for="startSNo">Starting SNo.</label>
-          <input type="number" id="startSNo" value="1" min="0" step="1" />
-          <div class="sub">First serial number; increments by 1 per row.</div>
-        </div>
-        <div class="field">
-          <label for="accounts">Accounts</label>
-          <input type="text" id="accounts" value="Undeposited Funds" />
-          <div class="sub">e.g. Undeposited Funds</div>
-        </div>
-        <div class="field">
-          <label for="klass">Class</label>
-          <input type="text" id="klass" placeholder="e.g. Corporate" />
-          <div class="sub">Leave blank if you don't use classes.</div>
-        </div>
-        <div class="field">
-          <label for="client">Client / file name prefix</label>
-          <input type="text" id="client" value="Client" />
-          <div class="sub">Used in the output file name.</div>
-        </div>
+      <h2><span class="step-n">2</span> Entity payment exports</h2>
+      <p class="hint">QBO "Receive Payment" lists — key columns <b>Payment Date</b>, <b>Customer</b>, <b>Deposit To Account Name</b>, <b>Amount</b>, <b>Memo</b>. The four books are required; Roseff is optional (reference-only).</p>
+      <div class="exports" id="exportDrops"><!-- injected --></div>
+    </section>
+
+    <!-- STEP 3: run -->
+    <section class="card">
+      <h2><span class="step-n">3</span> Build the workbook</h2>
+      <p class="hint">Runs Steps 1–7 of the SOP: reference extraction, matching, allocation, intercompany JEs and validations.</p>
+      <div class="actions">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Process &amp; allocate</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload the bank register and at least one entity export to enable.</span>
       </div>
-      <div class="actions" style="margin-top:18px;">
-        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare import sheet</button>
-        <span class="muted" id="readyHint" style="font-size:13px;">Upload both files to enable.</span>
-      </div>
+      <div class="progress hidden" id="progress"></div>
       <div id="errBox" class="err hidden"></div>
     </section>
 
-    <!-- STEP 3: results -->
+    <!-- RESULTS -->
     <section class="card hidden" id="resultsCard">
-      <h2><span class="step-n">3</span> Review &amp; download</h2>
-      <p class="hint">Check the reconciliation, assign any unmatched customers, then download your workbook.</p>
+      <h2><span class="step-n">4</span> Review &amp; download</h2>
 
       <div class="tiles" id="tiles"></div>
 
-      <div class="assump hidden" id="assumpBox"></div>
+      <h3 class="section-title">Validations (Summary tab)</h3>
+      <ul class="val-list" id="valList"></ul>
 
-      <h3 class="section-title">Reconciliation</h3>
-      <div class="tablewrap"><table class="data" id="reconTable"></table></div>
-
-      <h3 class="section-title">QBO Import — <span id="procCount"></span> rows
-        <span class="muted" style="font-weight:400;">(assign any ⚠ rows below)</span></h3>
-      <div class="tablewrap"><table class="data" id="procTable"></table></div>
-
-      <h3 class="section-title">Not Processed — <span id="npCount"></span> rows</h3>
-      <div class="tablewrap"><table class="data" id="npTable"></table></div>
+      <h3 class="section-title">Preview</h3>
+      <div class="tabbar" id="tabbar"></div>
+      <div class="tablewrap"><table class="data" id="previewTable"></table></div>
+      <div class="muted" id="previewNote" style="font-size:12.5px;margin-top:8px;"></div>
 
       <div class="actions" style="margin-top:22px;">
-        <button class="btn btn-ok" id="downloadBtn">⬇️ Download QBO Import workbook (.xlsx)</button>
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download allocation workbook (.xlsx)</button>
         <span class="badge" id="dlBadge"></span>
       </div>
     </section>
 
     <div class="footer">
-      GATP Solutions · Bank Deposit → QBO Import · Runs offline in your browser ·
-      Output: <code>&lt;Client&gt;_QBO_Deposit_Import_&lt;range&gt;.xlsx</code>
+      GATP Solutions · Healthnomics Deposit Allocation · Replaces the Access “Database.mdb” DashBoard macro ·
+      Runs offline in your browser · Output tabs: <code>Dataformat</code>, <code>JE_*</code>, <code>No Ref</code>, <code>Summary</code>
     </div>
   </main>
 

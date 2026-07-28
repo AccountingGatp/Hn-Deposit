@@ -139,3 +139,24 @@ table.data select.unset { border-color: var(--warn); background: #fff3f3; }
 .assump ul { margin:6px 0 0; padding-left: 20px; }
 .footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
 .footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+
+/* ---- Additions for the Healthnomics allocation app ---- */
+.exports { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 720px){ .exports { grid-template-columns: 1fr; } }
+.drop.sm { padding: 14px; }
+.drop.sm .ico { font-size: 20px; }
+.drop.sm .t { font-size: 13.5px; }
+.drop.optional { border-style: dotted; }
+.drop.loaded { border-color: var(--ok); background: #eef8f1; }
+.chip { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; background:#eef2fb; color:var(--navy); }
+.chip.warn { background:#fff3f3; color:var(--warn); }
+.pill-row { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 0 34px; }
+.tabbar { display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
+.tabbar button { border:1px solid var(--line); background:#fff; color:var(--navy); border-radius:8px 8px 0 0; padding:8px 14px; font-weight:700; font-size:13px; cursor:pointer; }
+.tabbar button.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+.progress { font-size:13px; color:var(--muted); margin-top:10px; }
+.val-list { list-style:none; padding:0; margin:8px 0 0; }
+.val-list li { padding:8px 12px; border:1px solid var(--line); border-radius:8px; margin-top:8px; font-size:13.5px; display:flex; gap:10px; align-items:flex-start; }
+.val-list li .mark { font-weight:800; }
+.val-list li.pass .mark { color:var(--ok); }
+.val-list li.fail .mark { color:var(--warn); }
