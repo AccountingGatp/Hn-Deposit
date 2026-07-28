@@ -379,8 +379,9 @@
       mailingAddress = ref.mailingAddress || '';
       category = ref.category || '';
       klass = ref.class || '';
-      memo = ref.memo || '';
-      description = ref.program || inv.shipToProgram || '';
+      // NOTE: description carries the full GL memo block; memo carries the short program.
+      description = ref.memo || '';
+      memo = ref.program || inv.shipToProgram || '';
       if (!category) flags.push('No Category (expense account) found in GL for customer ' + inv.customerNo);
       if (!klass) flags.push('No Class found in GL for customer ' + inv.customerNo);
       if (ref.classConflicts && ref.classConflicts.length) {
@@ -394,8 +395,8 @@
       mailingAddress = '';
       category = '';
       klass = '';
-      memo = inv.customerNo ? (inv.customerNo + '\n' + (inv.shipToProgram || '')) : '';
-      description = inv.shipToProgram || '';
+      description = inv.customerNo ? (inv.customerNo + '\n' + (inv.shipToProgram || '')) : '';
+      memo = inv.shipToProgram || '';
       if (inv.customerNo) {
         flags.push('Customer # ' + inv.customerNo + ' not found in the General Ledger — Class/Category/Memo need manual entry');
       }
