@@ -9,6 +9,8 @@ It replaces the Access *"Database.mdb" DashBoard* deposit macro and follows the
 GATP *PhreesiaLoyaleremote* SOP exactly. **Everything runs in the browser** — no
 server, and no financial data ever leaves the user's machine.
 
+**Live:** https://hn-deposit.vercel.app
+
 ---
 
 ## How to use
