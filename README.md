@@ -114,6 +114,19 @@ CARDINAL_SAMPLES=/path/to/samples CHROME_PATH=/path/to/chrome \
   node test/cardinal-e2e.js
 ```
 
+## Offline single-file build (use anywhere)
+
+`Cardinal-Bills-QBO-Import-OFFLINE.html` is a **single self-contained file** — all
+libraries (pdf.js + its worker, SheetJS, ExcelJS) and the app are embedded, so it
+runs with **no internet, no server, and no install**. Save it anywhere (laptop,
+USB stick, network drive) and double-click to open it in any modern browser. Files
+are processed entirely on the machine; nothing is uploaded. Rebuild it after
+changing the app with:
+
+```bash
+node scripts/build-offline.js   # → Cardinal-Bills-QBO-Import-OFFLINE.html
+```
+
 ## Deploy
 
 It's a static site — host the folder anywhere:

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cardinal Bills → QBO Import (Offline) | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3ERx%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn Cardinal Health invoice PDFs + a General Ledger into a QuickBooks Online bill-import file. 100% offline single file." />
+  <style>
+__CSS__
+  .offbadge{margin-top:14px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);color:#eaf0fb;font-size:12.5px;padding:7px 12px;border-radius:999px;margin-left:8px}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Cardinal Bills → QBO Import</h1>
+          <p>Drop in Cardinal Health invoice PDFs + your General Ledger → get a QuickBooks-ready bill-import file.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+      <span class="offbadge">📴 Offline — this single file works with no internet, no install.</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your files</h2>
+      <p class="hint">Cardinal invoices are read directly from their PDF text. The General Ledger (QuickBooks export) supplies each ship-to's <b>Class</b> and <b>Category</b>.</p>
+      <div class="drops">
+        <label class="drop" id="dropInvoices">
+          <div class="ico">🧾</div>
+          <div class="t">Cardinal invoices</div>
+          <div class="s">one or more .pdf files</div>
+          <input type="file" id="invoiceInput" accept=".pdf,application/pdf" multiple />
+        </label>
+        <label class="drop" id="dropGL">
+          <div class="ico">📒</div>
+          <div class="t">General Ledger</div>
+          <div class="s">.xlsx / .xls / .csv (QuickBooks export)</div>
+          <div class="file" id="glFileName"></div>
+          <input type="file" id="glInput" accept=".csv,.xls,.xlsx" />
+        </label>
+      </div>
+      <div class="chips" id="invoiceList"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step-n">2</span> Set the import parameters</h2>
+      <p class="hint">Defaults suit most Cardinal bills — adjust if needed.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="vendorName">Vendor name</label>
+          <input type="text" id="vendorName" value="CARDINAL HEALTH" />
+          <div class="sub">Used when the GL doesn't name the vendor. Must match your QBO vendor.</div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file name prefix</label>
+          <input type="text" id="client" value="Sagebrush" />
+          <div class="sub">Used in the output file name.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare import file</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload invoices and the General Ledger to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Category and Class come from the GL by ship-to. Fix any <b>[REVIEW NEEDED]</b> cell inline, then download.</p>
+      <div class="tiles" id="tiles"></div>
+      <h3 class="section-title">Bills — <span id="rowCount"></span> row(s)
+        <span class="muted" style="font-weight:400;">(Category / Class are editable)</span></h3>
+      <div class="tablewrap"><table class="data" id="rowsTable"></table></div>
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download import workbook (.xlsx)</button>
+        <button class="btn btn-ghost" id="downloadCsvBtn">⬇️ Download .csv</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Cardinal Bills → QBO Import · 100% offline single file ·
+      Output columns: <code>vendor name · mailing address · bill date · due date · bill no · category · description · amount · class · memo</code>
+    </div>
+  </main>
+
+  <!-- pdf.js worker embedded as a Blob URL so it runs offline from a local file -->
+  <script id="pdfWorkerSrc" type="text/js-worker">__WORKER__</script>
+  <script>
+    (function () {
+      try {
+        var el = document.getElementById('pdfWorkerSrc');
+        var blob = new Blob([el.textContent], { type: 'application/javascript' });
+        window.CARDINAL_PDF_WORKER = URL.createObjectURL(blob);
+      } catch (e) { /* pdf.js will fall back to a main-thread worker */ }
+    })();
+  </script>
+  <!-- Libraries (embedded, no CDN) -->
+  <script>__PDF__</script>
+  <script>__XLSX__</script>
+  <script>__EXCELJS__</script>
+  <!-- App logic (embedded) -->
+  <script>__CORE__</script>
+  <script>__XBUILD__</script>
+  <script>__APP__</script>
+</body>
+</html>
