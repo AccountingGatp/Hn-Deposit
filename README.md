@@ -48,6 +48,14 @@ McKesson Bills."*
 - **Summary** — `Invoice # | Bill Date | Amount | Customer | Cust # | Class |
   Category | Status`, flagging any unmatched customer numbers.
 
+## Offline single-file version
+
+`McKesson_Bills_QBO_Import_OFFLINE.html` is a **fully self-contained** build — PDF.js
+(and its worker), SheetJS and ExcelJS are all embedded, so it works with **no
+internet, no server and no install**. Save it anywhere and double-click to open in
+any modern browser; files never leave the machine. Rebuild it after changing the
+app with `node scripts/build_offline.mjs` (or the copy in the repo history).
+
 ## Project layout (McKesson)
 
 ```
