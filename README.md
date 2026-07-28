@@ -62,6 +62,20 @@ SOP for processing Amerisource invoices.
 
 A plain **`.csv`** of the Bill Import sheet is also downloadable.
 
+## Offline single-file build (use anywhere)
+
+`offline/Amerisource_QBO_Import_offline.html` is a **fully self-contained** copy of
+the tool — the stylesheet, app modules and every library (SheetJS, ExcelJS, JSZip,
+pdf.js incl. its worker) are inlined into one HTML file. **No server and no
+internet required:** copy it to any machine (or a USB stick), double-click to open
+it in a browser, and it works — invoices and GL never leave the computer.
+
+Rebuild it after changing `assets/` or `vendor/`:
+
+```
+python3 tools/build-offline.py   # -> offline/Amerisource_QBO_Import_offline.html
+```
+
 ---
 
 # 2 · Bank Deposit → QBO Import Sheet
