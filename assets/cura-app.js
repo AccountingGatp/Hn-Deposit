@@ -13,9 +13,11 @@
     fmt2: function (n) { return (n == null || isNaN(n)) ? '' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
   };
 
-  // pdf.js worker (vendored, same-origin).
+  // pdf.js worker. Hosted build points at the vendored file; the single-file
+  // standalone build injects a blob URL via window.__PDF_WORKER_SRC__.
   if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      window.__PDF_WORKER_SRC__ || 'vendor/pdf.worker.min.js';
   }
 
   // ---------- PDF text extraction (line-aware) ----------
@@ -245,10 +247,14 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function init() {
     wireDrop('dropInv', 'invInput', handleInvoices, true);
     wireDrop('dropGL', 'glInput', handleGL, false);
     $('processBtn').addEventListener('click', runProcess);
     $('downloadBtn').addEventListener('click', download);
-  });
+  }
+  // Run now if the DOM is already parsed (the standalone build injects the app
+  // scripts after DOMContentLoaded has fired); otherwise wait for it.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
