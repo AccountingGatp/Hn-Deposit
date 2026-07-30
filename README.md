@@ -64,12 +64,30 @@ Each entry nets to `0.00`, and the workbook's grand total does too.
 Numbers (Journal No / Memo / Description) are written as **text** so leading
 digits are preserved.
 
-## Deploy
+## Live deployment
+
+**https://phreesia-je-creator.vercel.app** (production, on Vercel).
+
+How that hosted page is wired: it's a thin `index.html` that pulls the CSS and
+the three `assets/phreesia-*.js` modules straight from this **public** repo via
+jsDelivr's GitHub CDN, pinned to an immutable commit SHA — so the deployed app
+logic is byte-identical to the tested files here. The `xlsx` / `exceljs`
+libraries come from jsDelivr's npm CDN. Your uploaded spreadsheets are still
+parsed and written entirely in your browser; nothing is sent anywhere.
+
+- Because the hosted page loads its code from this repo, **the repo must stay
+  public** for that URL to keep working.
+- **Fully self-hosted alternative (recommended long-term):** connect this repo
+  to Vercel's Git integration (framework preset **Other**). Vercel then serves
+  the repo's own `index.html` + `assets/` + `vendor/` directly, with no external
+  code dependency at all. The repo is already Vercel-ready (`vercel.json`).
+
+## Deploy it yourself
 
 It's a static site — no build step.
 
-- **Vercel:** import the repo (framework preset **Other**); `vercel.json` is
-  included. Or run `vercel` from the folder.
+- **Vercel (Git):** import the repo (framework preset **Other**); `vercel.json`
+  is included.
 - **Any static host / intranet:** copy the folder and serve it.
 - **Local:** open `index.html`, or run `python3 -m http.server` in the folder.
 
