@@ -143,8 +143,44 @@
     </div>
   </main>
 
-  <script src="vendor/xlsx.full.min.js"></script>
-  <script src="vendor/exceljs.min.js"></script>
-  <script src="assets/loyale.js"></script>
+  <!-- Libraries: load the vendored copies first; fall back to a pinned CDN
+       build if they aren't present (e.g. on a slim static deploy). User data
+       is never uploaded — only the library code may come from the CDN. -->
+  <script>
+    (function () {
+      function load(src) {
+        return new Promise(function (res, rej) {
+          var s = document.createElement("script");
+          s.src = src; s.onload = res; s.onerror = function () { rej(src); };
+          document.head.appendChild(s);
+        });
+      }
+      // Try each source in order until one loads.
+      function loadAny(srcs) {
+        return srcs.reduce(function (p, src) {
+          return p.catch(function () { return load(src); });
+        }, Promise.reject());
+      }
+      var XLSX_SRCS = [
+        "vendor/xlsx.full.min.js",
+        "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+        "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"
+      ];
+      var EXCEL_SRCS = [
+        "vendor/exceljs.min.js",
+        "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
+        "https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js"
+      ];
+      loadAny(XLSX_SRCS)
+        .then(function () { return loadAny(EXCEL_SRCS); })
+        .then(function () { return load("assets/loyale.js"); })
+        .catch(function (e) {
+          var b = document.getElementById("errBox");
+          if (b) { b.textContent = "⚠ Could not load a required library. Check your connection and reload."; b.classList.remove("hidden"); }
+        });
+    })();
+  </script>
 </body>
 </html>
