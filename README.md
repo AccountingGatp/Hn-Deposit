@@ -74,7 +74,10 @@ It's a static site — no build step.
 - **Local:** open `index.html`, or run `python3 -m http.server` in the folder.
 
 Libraries ([SheetJS](https://sheetjs.com) for reading, [ExcelJS](https://github.com/exceljs/exceljs)
-for writing) are vendored in `vendor/` so the page works fully offline.
+for writing) load from a CDN with a **local vendored fallback** in `vendor/` —
+so a hosted deploy stays lightweight while a local copy still works offline.
+Either way the libraries are just code: your uploaded data is never sent
+anywhere, it's parsed and written entirely in the browser.
 
 ## Project layout
 
