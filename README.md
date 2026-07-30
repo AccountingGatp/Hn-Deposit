@@ -1,3 +1,61 @@
+# GATP → QBO Import Tools
+
+Two self-service, browser-only web pages that turn source documents into
+**QuickBooks Online–ready import workbooks**. **Everything runs in the browser** —
+no server, and no financial data ever leaves the user's machine.
+
+- **[`index.html`](index.html) — Bank Deposit → QBO Import Sheet** (with reconciliation)
+- **[`curascript.html`](curascript.html) — Curascript Bills → QBO Bill Import**
+
+---
+
+# Curascript Bills → QBO Import
+
+Turns one or more **Curascript vendor invoice PDFs** into a QuickBooks Online
+**bill** import workbook. Each invoice's *ship-to number* is mapped to the correct
+**Account (category)**, **Class** and **Memo** the way prior Curascript bills were
+booked — learned automatically from your **General Ledger**.
+
+### How to use
+
+1. Open `curascript.html` (locally or hosted — see **Deploy**).
+2. **Step 1 — Upload files**
+   - **Curascript invoices** (`.pdf`, one or many) — parsed in the browser.
+   - **General Ledger** (`.xls`/`.xlsx` QuickBooks export) — *optional*. The tool
+     scans prior Curascript **Bill** rows and learns, per ship-to number, the
+     Account, Class and Memo/address block. Without a GL it falls back to a
+     **built-in mapping** for known ship-tos.
+3. **Step 2 — Confirm the vendor** name (must match your QuickBooks vendor record).
+4. **Step 3 — Review & download**
+   - Every invoice becomes one bill row. Check the mapping; any ship-to the GL
+     doesn't cover is flagged **⚠ [REVIEW NEEDED]** with editable **Account** and
+     **Class** dropdowns. Fix those, then download the workbook.
+
+### What it extracts (per invoice)
+
+| Field | Source on the invoice |
+|---|---|
+| **Bill No** | `INVOICE NO.:` |
+| **Bill Date** | `INVOICE DATE.:` |
+| **Due Date** | `NET DUE DATE:` (or *Total Due By* / *Due Date*) |
+| **Line Amount** | Invoice Total / `TOTAL:` |
+| **Ship-To #** | `Customer #` in the ship-to block |
+
+Account, Class, Memo and Vendor are **looked up** from the ship-to number (GL or
+built-in). Nothing is invented — unmatched ship-tos are flagged, never guessed.
+
+### Output workbook (2 sheets, GATP house style)
+
+- **QBO Import** — `Bill No | Vendor | Bill Date | Due Date | Terms | Account |
+  Line Amount | Memo | Class`, one row per invoice, with a `=SUM` total.
+  SaaSant / Transaction Pro compatible for a direct QBO bill import.
+- **Summary** — `Invoice # | Invoice Date | Due Date | Amount | Customer (Ship-To) |
+  Ship-To # | Class | Category | Status`, with `[REVIEW NEEDED]` flags in red.
+
+Output file: `Curascript_QBO_Bill_Import_<range>.xlsx`.
+
+---
+
 # Bank Deposit → QBO Import Sheet
 
 A self-service web page that turns a **bank deposits export** into a
@@ -68,18 +126,31 @@ It's a static site — host the folder anywhere:
 - **Any static host / intranet:** copy the folder and serve it.
 - **Local:** just open `index.html`, or run `python3 -m http.server` in the folder.
 
-No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
+No build step. Libraries ([SheetJS](https://sheetjs.com) for reading spreadsheets,
+[PDF.js](https://mozilla.github.io/pdf.js/) for reading invoice PDFs, and
 [ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
-`vendor/` so the page works fully offline.
+`vendor/` so the pages work fully offline.
 
 ## Project layout
 
 ```
-index.html              # the page
-assets/styles.css       # GATP styling
+index.html              # Bank Deposit tool
+curascript.html         # Curascript Bills tool
+assets/styles.css       # GATP styling (shared)
+
+# Bank Deposit tool
 assets/core.js          # SOP logic (parsing, TRN, customer mapping) — DOM-free, unit-testable
-assets/xlsx-build.js    # builds the styled 3-sheet workbook (ExcelJS)
+assets/xlsx-build.js    # builds the styled 3-sheet deposit workbook (ExcelJS)
 assets/app.js           # UI controller (file reading, review table, download)
+
+# Curascript Bills tool
+assets/cura-core.js     # invoice field extraction + GL ship-to mapping — DOM-free, testable
+assets/cura-xlsx.js     # builds the styled 2-sheet bill-import workbook (ExcelJS)
+assets/cura-app.js      # UI controller (PDF parsing, GL learning, review, download)
+
+# Vendored libraries (no CDN)
 vendor/xlsx.full.min.js # SheetJS (reads .csv/.xls/.xlsx)
 vendor/exceljs.min.js   # ExcelJS (writes styled .xlsx with formulas & comments)
+vendor/pdf.min.js       # PDF.js (reads Curascript invoice PDFs in the browser)
+vendor/pdf.worker.min.js# PDF.js worker
 ```

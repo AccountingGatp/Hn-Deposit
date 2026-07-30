@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Curascript Bills → QBO Import | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3ERx%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn Curascript vendor invoices into a QuickBooks Online bill-import workbook. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Curascript Bills → QBO Import</h1>
+          <p>Drop in Curascript invoice PDFs (+ your General Ledger) → get a QuickBooks-ready <b>bill</b> import workbook, each ship-to mapped to its Account &amp; Class.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: files -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your files</h2>
+      <p class="hint">Add one or more <b>Curascript invoice PDFs</b>. Optionally add a <b>General Ledger</b> (QuickBooks export) — the tool learns each ship-to number's Account, Class and memo from prior Curascript bills. Without a GL it uses a built-in mapping.</p>
+      <div class="drops">
+        <label class="drop" id="dropInv">
+          <div class="ico">🧾</div>
+          <div class="t">Curascript invoices</div>
+          <div class="s">.pdf · one or many</div>
+          <div class="file" id="invFileName"></div>
+          <div class="file muted" id="invStatus"></div>
+          <input type="file" id="invInput" accept=".pdf,application/pdf" multiple />
+        </label>
+        <label class="drop" id="dropGL">
+          <div class="ico">📒</div>
+          <div class="t">General Ledger <span class="muted">(optional)</span></div>
+          <div class="s">.xls or .xlsx (QuickBooks export)</div>
+          <div class="file" id="glFileName"></div>
+          <div class="file muted" id="glStatus"></div>
+          <input type="file" id="glInput" accept=".xls,.xlsx" />
+        </label>
+      </div>
+    </section>
+
+    <!-- STEP 2: parameters -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Confirm the vendor</h2>
+      <p class="hint">This vendor name is written to every bill row — it should match your QuickBooks vendor record.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="vendor">Vendor name</label>
+          <input type="text" id="vendor" value="Curascript Sd Speciality Dist" />
+          <div class="sub">As it appears in QuickBooks.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare bill import</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload at least one invoice PDF to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Check each invoice's mapping, fix any <b>⚠ review</b> rows (assign Account &amp; Class), then download the workbook. Amounts, dates and ship-to numbers come straight from the invoices; Account/Class/Memo come from the GL (or built-in) mapping.</p>
+
+      <div class="tiles" id="tiles"></div>
+
+      <h3 class="section-title">Invoices → Bill rows — <span id="procCount"></span></h3>
+      <div class="tablewrap"><table class="data" id="procTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download QBO Bill Import workbook (.xlsx)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Curascript Bills → QBO Import · Runs offline in your browser ·
+      Output: <code>Curascript_QBO_Bill_Import_&lt;range&gt;.xlsx</code> ·
+      <a href="index.html">Bank Deposit tool →</a>
+    </div>
+  </main>
+
+  <!-- Vendored libraries (no CDN) -->
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/exceljs.min.js"></script>
+  <script src="vendor/pdf.min.js"></script>
+  <!-- App logic -->
+  <script src="assets/cura-core.js"></script>
+  <script src="assets/cura-xlsx.js"></script>
+  <script src="assets/cura-app.js"></script>
+</body>
+</html>
