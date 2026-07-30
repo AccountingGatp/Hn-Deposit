@@ -180,6 +180,7 @@
       }
 
       const target = isMatched ? opts.matchedAccount : opts.unmatchedAccount;
+      const status = isMatched ? 'Matched' : 'Unmatched';
       const jDate = opts.dateMode === 'single' && opts.singleDate ? opts.singleDate : d.date;
       const amt = round2(d.amount) * (opts.clearingSign >= 0 ? 1 : -1);
 
@@ -188,12 +189,14 @@
         journalNo: d.number, journalDate: jDate, memo: d.number,
         account: opts.clearingAccount, amount: amt,
         description: d.number, name: '', location: '', klass: opts.klass, book: opts.book,
+        matched: isMatched, status: status,
       });
-      // Line 2 — target account (offset)
+      // Line 2 — target account (offset): 11001 for matched, 11007 for unmatched
       lines.push({
         journalNo: d.number, journalDate: jDate, memo: d.number,
         account: target, amount: round2(-amt),
         description: d.number, name: '', location: '', klass: opts.klass, book: opts.book,
+        matched: isMatched, status: status,
       });
     });
 

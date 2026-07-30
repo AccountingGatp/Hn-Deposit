@@ -139,11 +139,13 @@
       '</td><td>' + esc(l.klass) + '</td></tr>').join('');
     $('jeTable').innerHTML = '<thead><tr>' + jeHead.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + jeBody + '</tbody>';
 
-    // Unmatched preview
-    $('umCount').textContent = result.unmatched.length + ' deposits';
-    const umBody = result.unmatched.slice(0, 40).map((u) =>
-      '<tr><td>' + dstr(u.date) + '</td><td>' + esc(u.number) + '</td><td class="num">' + money(u.amount) + '</td></tr>').join('');
-    $('umTable').innerHTML = '<thead><tr><th>Date</th><th>Deposit Number</th><th>Amount</th></tr></thead><tbody>' + umBody + '</tbody>';
+    // Unmatched JE preview — the actual journal lines posting to 11007.
+    const umLines = result.lines.filter((l) => !l.matched);
+    $('umCount').textContent = (umLines.length / 2) + ' journals / ' + umLines.length + ' lines → ' + opts.unmatchedAccount;
+    const umBody = umLines.slice(0, 40).map((l) =>
+      '<tr><td>' + esc(l.journalNo) + '</td><td>' + dstr(l.journalDate) + '</td><td>' + esc(l.account) +
+      '</td><td class="num">' + money(l.amount) + '</td><td>' + esc(l.klass) + '</td></tr>').join('');
+    $('umTable').innerHTML = '<thead><tr><th>Journal No</th><th>Date</th><th>Account</th><th>Amount</th><th>Class</th></tr></thead><tbody>' + umBody + '</tbody>';
 
     $('resultsCard').classList.remove('hidden');
     $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });

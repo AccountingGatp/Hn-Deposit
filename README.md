@@ -52,14 +52,19 @@ Each entry nets to `0.00`, and the workbook's grand total does too.
    - Check the match counts and that the **JE nets to zero**.
    - Download `Phreesia_JE_Import_<date>.xlsx`.
 
-## Output workbook (3 sheets, GATP house style)
+## Output workbook (4 sheets, GATP house style)
 
-- **JE Import** — `Journal No | Journal Date | Memo | Account | Amount |
-  Description | Name | Location | Class | Book`, two lines per deposit, with a
-  `=SUM` total that must read `0.00`.
-- **Unmatched Deposits** — every deposit with no payment match, its target
-  account, and the reason.
-- **Reconciliation** — count/amount cross-checks ending in `OK / MISMATCH`.
+- **JE Import** — every journal line (matched **and** unmatched) for a single
+  import: `Journal No | Journal Date | Memo | Account | Amount | Description |
+  Name | Location | Class | Book`, two lines per deposit, with a `=SUM` total
+  that must read `0.00`.
+- **Matched JE (11001)** — only the matched deposits' journals (→ Undeposited
+  Funds-Allscript EOB).
+- **Unmatched JE (11007)** — only the unmatched deposits' journals. Journal
+  entries **are** created for these too, moving Unapplied Allscript Deposits
+  through Phreesia Clearing.
+- **Reconciliation** — count/amount cross-checks (including matched vs unmatched
+  journal counts) ending in `OK / MISMATCH`.
 
 Numbers (Journal No / Memo / Description) are written as **text** so leading
 digits are preserved.
