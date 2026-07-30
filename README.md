@@ -1,85 +1,94 @@
-# Bank Deposit → QBO Import Sheet
+# Phreesia JE Creator
 
-A self-service web page that turns a **bank deposits export** into a
-**QuickBooks Online–ready import workbook** with a built-in reconciliation —
-following the GATP SOP *"Bank Deposit to QBO Import Sheet (with Reconciliation)."*
+A self-service web page that matches **Phreesia deposits** against a **Payments
+export** by reference number and produces a **QuickBooks-ready Journal Entry
+import workbook** with a built-in reconciliation — following the GATP SOP
+*"Phreesia JE creation."*
 
-Anyone on the team can open the page, drop in two files, set three values, and
-download a formatted `.xlsx`. **Everything runs in the browser** — no server, and
-no financial data ever leaves the user's machine.
+Drop in two files, confirm the accounts, and download a formatted `.xlsx`.
+**Everything runs in the browser** — no server, and no financial data ever
+leaves the user's machine.
+
+> The earlier **Bank Deposit → QBO Import** tool still lives at
+> [`bank-deposit.html`](bank-deposit.html).
 
 ---
 
+## The rule it implements
+
+Each Phreesia deposit is matched to the Payments export on
+**Phreesia `Number` = Payments `Reference No`**:
+
+- **Matched** deposit → move **11001 Undeposited Funds-Allscript EOB**
+  *through* **11003 Phreesia Clearing**.
+- **Unmatched** deposit → move **11007 Unapplied Allscript Deposits**
+  *through* **11003 Phreesia Clearing**.
+
+Every deposit becomes one balanced Journal Entry (two lines sharing one Journal
+No = the deposit number):
+
+| Line | Account | Amount |
+|---|---|---|
+| 1 | `Clearing Accounts:Phreesia Clearing` (11003) | `+ amount` |
+| 2 | target account (11001 matched / 11007 unmatched) | `- amount` |
+
+Each entry nets to `0.00`, and the workbook's grand total does too.
+
 ## How to use
 
-1. Open `index.html` (locally or from wherever you host it — see **Deploy** below).
+1. Open `index.html` (locally or from wherever you host it — see **Deploy**).
 2. **Step 1 — Upload two files**
-   - **Bank transactions** (`.csv`, `.xls`, or `.xlsx`) with columns
-     `Posted Date`, `Full description`, `Amount`.
-   - **Customers list** (`.xls`/`.xlsx` exported from QuickBooks) — the `Name`
-     column is the master customer list.
-3. **Step 2 — Set parameters**
-   - **Starting SNo.** — first serial number (increments by 1 per row).
-   - **Accounts** — e.g. `Undeposited Funds` (same for every row).
-   - **Class** — e.g. `Corporate` (leave blank if unused).
-   - **Client** — used in the output file name.
+   - **Phreesia input** (`.csv`/`.xls`/`.xlsx`) with columns `Date`, `Number`,
+     `Amount`.
+   - **Payments export** (`.csv`/`.xls`/`.xlsx`) with a `Reference No` column
+     (large multi-thousand-row files are fine — parsing runs in the browser).
+3. **Step 2 — Set parameters** (defaults follow the SOP and the JE sample)
+   - The three account names (11003 conduit, 11001 matched, 11007 unmatched).
+   - **Class** (default `Corporate`).
+   - **Journal date** — each deposit's own date, or one date for all.
+   - **Flip sign** — book the clearing line as a credit instead of a debit.
+   - **Include $0 deposits** — off by default (a $0 journal has no effect).
 4. **Step 3 — Review & download**
-   - See the reconciliation (Processed + Left = Bank total → **OK/MISMATCH**).
-   - Assign a customer to any row flagged **⚠ SELECT CUSTOMER**.
-   - Download `‹Client›_QBO_Deposit_Import_‹range›.xlsx`.
-
-## What the tool does (SOP rules)
-
-- **Processes only** positive amounts whose memo contains a TRN in the pattern
-  `TRN*1*<number>*`. Everything else (debits/transfers out, deposits with no TRN)
-  goes to the **Not Processed** sheet with a plain-language reason — never dropped.
-- **Customer name** is chosen **only** from your Customers list. Built-in mappings
-  for this client:
-  | Bank memo contains | Customer |
-  |---|---|
-  | CAREFIRST GHMSI / OF MD / BLUECH / ADVANT / MEDGAP, or plain GHMSI | **BCBS** |
-  | CFMI / CFBC **FEP Non-Pos** | **FEDERAL EMPLOYEE** |
-  | CFMI **FEP Postal** | **Fep Postal** |
-  | **Wellpoint** MD5C | **Wellpoint** |
-  | **36 TREAS** | **36 TREAS** |
-
-  Unrecognised payers are matched by name where possible, otherwise flagged for a
-  manual pick (the tool never invents a name that isn't on your list).
-- **Description** and **Memo** = the TRN number, stored as **text** so leading
-  digits are preserved.
+   - Check the match counts and that the **JE nets to zero**.
+   - Download `Phreesia_JE_Import_<date>.xlsx`.
 
 ## Output workbook (3 sheets, GATP house style)
 
-- **QBO Import** — `SNo. | Date | Customer name | Accounts | Description | Amount |
-  Memo | Class`, with a `=SUM` total row.
-- **Not Processed** — `Date | Bank Description | Amount | Reason` (reason also as a
-  cell comment).
-- **Reconciliation** — all-formula cross-checks pulling from the other two sheets,
-  ending in an `OK / MISMATCH` check cell.
+- **JE Import** — `Journal No | Journal Date | Memo | Account | Amount |
+  Description | Name | Location | Class | Book`, two lines per deposit, with a
+  `=SUM` total that must read `0.00`.
+- **Unmatched Deposits** — every deposit with no payment match, its target
+  account, and the reason.
+- **Reconciliation** — count/amount cross-checks ending in `OK / MISMATCH`.
 
-Formatting: navy `#1F3864` header, white bold Arial, alternating `#D9E1F2` fills,
-thin borders, frozen header row, gridlines off, Arial 10 body, `#,##0.00` amounts.
+Numbers (Journal No / Memo / Description) are written as **text** so leading
+digits are preserved.
 
 ## Deploy
 
-It's a static site — host the folder anywhere:
+It's a static site — no build step.
 
-- **GitHub Pages:** repo → Settings → Pages → deploy from this branch, root.
+- **Vercel:** import the repo (framework preset **Other**); `vercel.json` is
+  included. Or run `vercel` from the folder.
 - **Any static host / intranet:** copy the folder and serve it.
-- **Local:** just open `index.html`, or run `python3 -m http.server` in the folder.
+- **Local:** open `index.html`, or run `python3 -m http.server` in the folder.
 
-No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
-[ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
-`vendor/` so the page works fully offline.
+Libraries ([SheetJS](https://sheetjs.com) for reading, [ExcelJS](https://github.com/exceljs/exceljs)
+for writing) are vendored in `vendor/` so the page works fully offline.
 
 ## Project layout
 
 ```
-index.html              # the page
-assets/styles.css       # GATP styling
-assets/core.js          # SOP logic (parsing, TRN, customer mapping) — DOM-free, unit-testable
-assets/xlsx-build.js    # builds the styled 3-sheet workbook (ExcelJS)
-assets/app.js           # UI controller (file reading, review table, download)
-vendor/xlsx.full.min.js # SheetJS (reads .csv/.xls/.xlsx)
-vendor/exceljs.min.js   # ExcelJS (writes styled .xlsx with formulas & comments)
+index.html                 # Phreesia JE Creator (the page)
+bank-deposit.html          # earlier Bank Deposit → QBO Import tool
+assets/phreesia-core.js    # matching + JE logic (DOM-free, unit-testable)
+assets/phreesia-xlsx.js    # builds the styled 3-sheet workbook (ExcelJS)
+assets/phreesia-app.js     # UI controller (file reading, review, download)
+assets/styles.css          # GATP styling (shared by both tools)
+assets/core.js             # bank-deposit SOP logic
+assets/xlsx-build.js       # bank-deposit workbook builder
+assets/app.js              # bank-deposit UI controller
+vendor/xlsx.full.min.js    # SheetJS (reads .csv/.xls/.xlsx)
+vendor/exceljs.min.js      # ExcelJS (writes styled .xlsx with formulas)
+vercel.json                # static-host headers / clean URLs
 ```
