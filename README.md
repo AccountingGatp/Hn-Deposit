@@ -1,5 +1,7 @@
 # Loyale Deposit Import & JE Builder
 
+**Live app:** https://loyale-deposit-import.vercel.app
+
 A self-service web app that turns **Loyale bank deposits + per-deposit detail
 files** into a **QuickBooks-ready import workbook** (with reconciliation) and a
 set of balanced **Journal Entries** matched against the payments file.
@@ -63,6 +65,11 @@ vercel.json         Static-site config (cache headers, clean URLs)
 
 ## Deploy
 
-The site is static — no build step. On Vercel, import the repo and deploy; the
-root `index.html` is served directly. Locally, serve the folder with any static
-server (e.g. `python3 -m http.server`).
+The site is static — no build step. It is deployed on Vercel at
+**https://loyale-deposit-import.vercel.app** (production, public). To redeploy,
+import the repo on Vercel and deploy; the root `index.html` is served directly.
+Locally, serve the folder with any static server (e.g. `python3 -m http.server`).
+
+`build/index.html` is the exact single-file bundle that was deployed to Vercel
+(CSS + JS inlined; the two libraries load from a CDN with the vendored copies as
+a same-origin fallback). Regenerate it after editing the source files.

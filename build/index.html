@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Loyale Deposit Import &amp; JE Builder | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Match Loyale bank deposits to their detail files, build the QuickBooks import sheet, and generate Journal Entries — entirely in your browser." />
+  <style>
+:root{
+  --navy:#1F3864; --navy-2:#2b4a80; --blue:#2f6fed; --ink:#1a2233;
+  --muted:#66738a; --line:#e4e8f0; --bg:#f4f6fb; --card:#ffffff;
+  --ok:#137a4b; --ok-bg:#e7f6ee; --warn:#9a5b00; --warn-bg:#fff4e0;
+  --err:#b1152a; --err-bg:#fde8ec; --radius:14px;
+  --shadow:0 1px 2px rgba(20,30,60,.06),0 8px 26px rgba(20,30,60,.07);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink); background:var(--bg); line-height:1.5; font-size:15px;
+}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+
+/* Top bar */
+.topbar{background:linear-gradient(120deg,var(--navy),var(--navy-2));color:#fff;padding:26px 0 30px}
+.topbar .brand{display:flex;gap:16px;align-items:center}
+.logo{background:#fff;color:var(--navy);font-weight:800;letter-spacing:.5px;border-radius:11px;
+  width:58px;height:58px;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto;
+  box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.topbar h1{margin:0;font-size:23px;font-weight:700}
+.topbar p{margin:4px 0 0;opacity:.9;font-size:14px;max-width:760px}
+.privacy{margin-top:18px;font-size:13px;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:8px 13px;display:inline-block}
+.topbar .navlink{color:#dbe4fb;font-size:13px;text-decoration:none;border-bottom:1px dashed rgba(219,228,251,.5)}
+
+/* Cards / steps */
+main{padding:26px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:22px 24px;margin-bottom:22px}
+.card h2{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:11px}
+.step-n{background:var(--navy);color:#fff;width:27px;height:27px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto}
+.hint{color:var(--muted);font-size:13.5px;margin:2px 0 16px}
+.hint b{color:var(--ink)}
+
+/* Drop zones */
+.drops{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.drop{border:1.5px dashed #c4cede;border-radius:12px;padding:20px 14px;text-align:center;cursor:pointer;
+  transition:.15s;background:#fbfcfe;position:relative;display:block}
+.drop:hover{border-color:var(--blue);background:#f5f8ff}
+.drop.filled{border-style:solid;border-color:var(--ok);background:var(--ok-bg)}
+.drop.dragover{border-color:var(--blue);background:#eef3ff}
+.drop .ico{font-size:26px}
+.drop .t{font-weight:650;margin-top:6px;font-size:14.5px}
+.drop .s{color:var(--muted);font-size:12px;margin-top:2px}
+.drop .file{margin-top:9px;font-size:12.5px;color:var(--navy);font-weight:600;word-break:break-word}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop .clear{position:absolute;top:6px;right:9px;color:var(--muted);font-size:16px;line-height:1;
+  z-index:2;display:none;background:none;border:none;cursor:pointer}
+.drop.filled .clear{display:block}
+
+/* Params */
+.grid-params{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.field input,.field select{width:100%;padding:9px 11px;border:1px solid #cdd6e5;border-radius:9px;font-size:14px;
+  font-family:inherit;background:#fff}
+.field input:focus,.field select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,111,237,.13)}
+.field .sub{font-size:11.5px;color:var(--muted);margin-top:4px}
+
+/* Buttons */
+.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.btn{border:none;border-radius:10px;padding:11px 18px;font-size:14.5px;font-weight:650;cursor:pointer;
+  font-family:inherit;transition:.12s;display:inline-flex;align-items:center;gap:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--navy);color:#fff}
+.btn-primary:not(:disabled):hover{background:#16294a}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-ok:not(:disabled):hover{background:#0e5c38}
+.btn-ghost{background:#eef1f7;color:var(--ink)}
+.btn-ghost:not(:disabled):hover{background:#e3e8f2}
+.muted{color:var(--muted)}
+
+/* Tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px;margin:4px 0 20px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfcfe}
+.tile .k{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.tile .v{font-size:22px;font-weight:750;margin-top:3px}
+.tile.ok .v{color:var(--ok)} .tile.warn .v{color:var(--warn)} .tile.err .v{color:var(--err)}
+
+/* Banners */
+.banner{border-radius:11px;padding:12px 15px;font-size:13.5px;margin:6px 0 16px;border:1px solid}
+.banner.ok{background:var(--ok-bg);border-color:#bce4cd;color:var(--ok)}
+.banner.warn{background:var(--warn-bg);border-color:#f2d9a8;color:var(--warn)}
+.banner.err{background:var(--err-bg);border-color:#f3c2cb;color:var(--err)}
+.banner ul{margin:6px 0 0;padding-left:20px}
+
+/* Tables */
+.section-title{font-size:15px;margin:22px 0 9px;color:var(--navy);font-weight:700;
+  border-bottom:2px solid var(--line);padding-bottom:6px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table.data{border-collapse:collapse;width:100%;font-size:12.8px;white-space:nowrap}
+table.data th{background:var(--navy);color:#fff;text-align:left;padding:9px 12px;font-weight:600;position:sticky;top:0}
+table.data td{padding:8px 12px;border-top:1px solid var(--line)}
+table.data tr:nth-child(even) td{background:#f7f9fd}
+table.data td.num,table.data th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.err{background:var(--err-bg);color:var(--err)}
+.pill.ref{background:#e8eefc;color:var(--navy)}
+tr.subtotal td{background:#eef2fa!important;font-weight:700}
+tr.grand td{background:#dfe6f4!important;font-weight:800;border-top:2px solid var(--navy)}
+
+.hidden{display:none!important}
+.err-box{background:var(--err-bg);border:1px solid #f3c2cb;color:var(--err);border-radius:10px;
+  padding:12px 15px;font-size:13.5px;margin-top:14px}
+.footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:26px;line-height:1.7}
+.footer code{background:#eef1f7;padding:1px 6px;border-radius:5px}
+details.help{margin-top:10px;font-size:13px}
+details.help summary{cursor:pointer;color:var(--navy);font-weight:600}
+details.help div{margin-top:8px;color:var(--muted)}
+@media(max-width:760px){.drops,.grid-params{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Loyale Deposit Import &amp; JE Builder</h1>
+          <p>Match each bank deposit to its detail file, assign LOYALE references, build the QuickBooks import sheet with reconciliation, then generate Journal Entries against the payments file.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Everything runs in your browser. No file is ever uploaded to a server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1 -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your files</h2>
+      <p class="hint">The <b>bank deposit</b> file lists deposits (DATE, DESCRIPTION, AMOUNT, Payee). Each <b>deposit detail</b> file is one deposit (line items with <b>Transaction Id</b> &amp; <b>Amount</b>). The <b>payments</b> file is optional — needed only for the Journal-Entry step.</p>
+      <div class="drops">
+        <label class="drop" id="dropBank">
+          <button class="clear" data-clear="bank" title="Remove">×</button>
+          <div class="ico">🏦</div>
+          <div class="t">Bank deposit file</div>
+          <div class="s">.csv / .xlsx — one required</div>
+          <div class="file" id="bankFileName"></div>
+          <input type="file" id="bankInput" accept=".csv,.xls,.xlsx,text/csv" />
+        </label>
+        <label class="drop" id="dropDetail">
+          <button class="clear" data-clear="detail" title="Remove">×</button>
+          <div class="ico">🧾</div>
+          <div class="t">Deposit detail files</div>
+          <div class="s">.csv / .xlsx — select several</div>
+          <div class="file" id="detailFileName"></div>
+          <input type="file" id="detailInput" accept=".csv,.xls,.xlsx,text/csv" multiple />
+        </label>
+        <label class="drop" id="dropPay">
+          <button class="clear" data-clear="pay" title="Remove">×</button>
+          <div class="ico">💳</div>
+          <div class="t">Payments file <span class="muted">(optional)</span></div>
+          <div class="s">.csv / .xlsx</div>
+          <div class="file" id="payFileName"></div>
+          <input type="file" id="payInput" accept=".csv,.xls,.xlsx,text/csv" />
+        </label>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Import-sheet values</h2>
+      <p class="hint">These are written to every row of the import sheet (same for all deposits).</p>
+      <div class="grid-params">
+        <div class="field">
+          <label>Ref prefix</label>
+          <input type="text" id="refPrefix" value="LOYALE" />
+          <div class="sub">Refs become LOYALE_1, LOYALE_2 …</div>
+        </div>
+        <div class="field">
+          <label>Account (Col 3)</label>
+          <input type="text" id="cAccount" value="7843 Healthnomics Bill Pay" />
+        </div>
+        <div class="field">
+          <label>Received from (Col 4)</label>
+          <input type="text" id="cReceived" value="RevSpring/Loyale (Customer)" />
+        </div>
+        <div class="field">
+          <label>Account (Category) (Col 5)</label>
+          <input type="text" id="cCategory" value="Loyale Deposit Clearing Account" />
+        </div>
+        <div class="field">
+          <label>Class (Col 8)</label>
+          <input type="text" id="cClass" value="Corporate" />
+        </div>
+      </div>
+
+      <h2 style="margin-top:22px"><span class="step-n">3</span> Journal-Entry values</h2>
+      <p class="hint">Used only when a payments file is uploaded. Deposits that match a payment move to the matched account; the rest move to the unapplied account. Both post <i>through</i> the clearing account.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label>Clearing account</label>
+          <input type="text" id="jClearing" value="Loyale Deposit Clearing Account" />
+        </div>
+        <div class="field">
+          <label>Matched → account</label>
+          <input type="text" id="jMatched" value="Undeposited Funds-Allscript EOB" />
+        </div>
+        <div class="field">
+          <label>Unmatched → account</label>
+          <input type="text" id="jUnmatched" value="Unapplied Allscript Deposits" />
+        </div>
+        <div class="field">
+          <label>Payment match column</label>
+          <select id="payMatchCol"><option value="">— upload payments file —</option></select>
+          <div class="sub">Deposit Transaction IDs are matched against this column.</div>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top:20px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Process &amp; reconcile</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload a bank deposit file and at least one detail file.</span>
+      </div>
+      <div id="errBox" class="err-box hidden"></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">4</span> Review &amp; download</h2>
+
+      <div class="tiles" id="tiles"></div>
+      <div id="banners"></div>
+
+      <h3 class="section-title">Deposit ↔ detail-file matching</h3>
+      <div class="tablewrap"><table class="data" id="matchTable"></table></div>
+
+      <h3 class="section-title">Import sheet preview — <span id="rowCount"></span> line items</h3>
+      <div class="tablewrap"><table class="data" id="importTable"></table></div>
+
+      <div class="actions" style="margin-top:20px;">
+        <button class="btn btn-ok" id="dlImport">⬇️ Loyale Deposit Import (.xlsx)</button>
+        <button class="btn btn-ok hidden" id="dlJE">⬇️ Journal Entries (.xlsx)</button>
+      </div>
+
+      <div id="jeSection" class="hidden">
+        <h3 class="section-title">Journal Entries — <span id="jeCount"></span></h3>
+        <div class="tablewrap"><table class="data" id="jeTable"></table></div>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Loyale Deposit Import &amp; JE Builder · Runs offline in your browser<br/>
+      Outputs: <code>Loyale_Deposit_Import_[YYYYMMDD].xlsx</code> · <code>Loyale_Journal_Entries_[YYYYMMDD].xlsx</code>
+    </div>
+  </main>
+
+  <!-- Libraries: load the vendored copies first; fall back to a pinned CDN
+       build if they aren't present (e.g. on a slim static deploy). User data
+       is never uploaded — only the library code may come from the CDN. -->
+  <script>
+    (function () {
+      function load(src) {
+        return new Promise(function (res, rej) {
+          var s = document.createElement("script");
+          s.src = src; s.onload = res; s.onerror = function () { rej(src); };
+          document.head.appendChild(s);
+        });
+      }
+      // Try each source in order until one loads.
+      function loadAny(srcs) {
+        return srcs.reduce(function (p, src) {
+          return p.catch(function () { return load(src); });
+        }, Promise.reject());
+      }
+      var XLSX_SRCS = [
+        "vendor/xlsx.full.min.js",
+        "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+        "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"
+      ];
+      var EXCEL_SRCS = [
+        "vendor/exceljs.min.js",
+        "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
+        "https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js"
+      ];
+      loadAny(XLSX_SRCS)
+        .then(function () { return loadAny(EXCEL_SRCS); })
+                .catch(function (e) {
+          var b = document.getElementById("errBox");
+          if (b) { b.textContent = "⚠ Could not load a required library. Check your connection and reload."; b.classList.remove("hidden"); }
+        });
+    })();
+  </script>
+  <script>
+/* Loyale Deposit Import & JE Builder — all logic runs in the browser.
+   Libraries: SheetJS (read any csv/xlsx) + ExcelJS (write formatted xlsx). */
+(function () {
+  "use strict";
+
+  // ---------- small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const NAVY = "FF1F3864";
+
+  function money(n) {
+    return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function cents(n) { return Math.round((Number(n) || 0) * 100); }       // integer cents, avoids float drift
+  function parseAmount(v) {
+    if (v == null || v === "") return NaN;
+    if (typeof v === "number") return v;
+    const s = String(v).replace(/[^0-9.\-]/g, "");
+    return s === "" ? NaN : parseFloat(s);
+  }
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function toDate(v) {
+    if (v == null || v === "") return null;
+    if (v instanceof Date) return v;
+    if (typeof v === "number") {                 // Excel serial
+      const o = XLSX.SSF ? XLSX.SSF.parse_date_code(v) : null;
+      if (o) return new Date(o.y, o.m - 1, o.d);
+    }
+    const s = String(v).trim();
+    let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);   // MM/DD/YYYY
+    if (m) {
+      let y = +m[3]; if (y < 100) y += 2000;
+      return new Date(y, +m[1] - 1, +m[2]);
+    }
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);                  // YYYY-MM-DD
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    const d = new Date(s);
+    return isNaN(d) ? null : d;
+  }
+  function fmtDate(d) { return d ? pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + "/" + d.getFullYear() : ""; }
+  function ymd(d) { return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+  function norm(s) { return String(s == null ? "" : s).trim().toLowerCase().replace(/[\s_]+/g, " "); }
+
+  // Read a File into an array-of-arrays (header:1) using SheetJS.
+  function readGrid(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onerror = () => reject(new Error("Could not read " + file.name));
+      r.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          resolve(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false }));
+        } catch (err) { reject(err); }
+      };
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  // Find the header row + a map of {logicalName: colIndex} by matching predicates.
+  function locateHeader(rows, needByPredicate, maxScan = 8) {
+    for (let i = 0; i < Math.min(rows.length, maxScan); i++) {
+      const row = rows[i] || [];
+      const map = {};
+      for (const key in needByPredicate) {
+        const idx = row.findIndex((c) => c != null && needByPredicate[key](norm(c), String(c)));
+        if (idx >= 0) map[key] = idx;
+      }
+      if (Object.keys(map).length === Object.keys(needByPredicate).length) return { headerRow: i, cols: map, header: row };
+    }
+    return null;
+  }
+
+  // ---------- state ----------
+  const state = { bankFile: null, detailFiles: [], payFile: null, payHeaders: [], result: null };
+
+  // ---------- parsing ----------
+  async function parseBank(file) {
+    const rows = await readGrid(file);
+    const loc = locateHeader(rows, {
+      date: (n) => n === "date" || n.includes("posted") || (n.includes("date") && !n.includes("payment")),
+      amount: (n) => n === "amount" || n === "amt",
+      desc: (n) => n.includes("desc"),
+    });
+    if (!loc) throw new Error(`"${file.name}" is missing DATE / DESCRIPTION / AMOUNT columns.`);
+    const payeeIdx = (loc.header || []).findIndex((c) => norm(c).includes("payee"));
+    const deposits = [];
+    for (let i = loc.headerRow + 1; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const amt = parseAmount(row[loc.cols.amount]);
+      const date = toDate(row[loc.cols.date]);
+      if (isNaN(amt) || amt === 0 || !date) continue;
+      deposits.push({
+        date, amount: amt,
+        description: row[loc.cols.desc] != null ? String(row[loc.cols.desc]).trim() : "",
+        payee: payeeIdx >= 0 && row[payeeIdx] != null ? String(row[payeeIdx]).trim() : "",
+      });
+    }
+    if (!deposits.length) throw new Error(`No deposit rows found in "${file.name}".`);
+    return deposits;
+  }
+
+  async function parseDetail(file) {
+    const rows = await readGrid(file);
+    const loc = locateHeader(rows, {
+      txn: (n) => n.includes("transaction id"),
+      amount: (n) =>
+        n.includes("line item amount") ||
+        (n === "amount" && true), // exact "Amount" (per-line settlement amount)
+    });
+    if (!loc) throw new Error(`"${file.name}" has no "Transaction Id" / "Amount" columns.`);
+    // Prefer a dedicated "line item amount" column if present; never use fund/fee/settled.
+    const header = loc.header.map(norm);
+    let amtIdx = header.findIndex((h) => h.includes("line item amount"));
+    if (amtIdx < 0) amtIdx = header.findIndex((h) => h === "amount");
+    if (amtIdx < 0) amtIdx = loc.cols.amount;
+
+    const items = [];
+    for (let i = loc.headerRow + 1; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const txn = row[loc.cols.txn];
+      const amt = parseAmount(row[amtIdx]);
+      if (txn == null || String(txn).trim() === "" || isNaN(amt)) continue;   // skips blank + summary rows
+      items.push({ txn: String(txn).trim(), amount: amt });
+    }
+    const total = items.reduce((s, it) => s + it.amount, 0);
+    // amount hinted by the file name, e.g. "...897.73.xlsx"
+    const m = file.name.match(/(\d[\d,]*\.\d{2})/);
+    const fileAmt = m ? parseAmount(m[1]) : NaN;
+    return { name: file.name, items, total, fileAmt };
+  }
+
+  async function readPayHeaders(file) {
+    const rows = await readGrid(file);
+    const loc = locateHeader(rows, { any: () => true }, 1) || { header: rows[0] || [] };
+    return (rows[0] || []).map((c) => (c == null ? "" : String(c)));
+  }
+
+  // build reference set from the chosen payment column
+  async function buildPaymentIndex(file, colIndex) {
+    const rows = await readGrid(file);
+    const set = new Set();
+    for (let i = 1; i < rows.length; i++) {
+      const v = (rows[i] || [])[colIndex];
+      if (v != null && String(v).trim() !== "") set.add(String(v).trim());
+    }
+    return set;
+  }
+
+  // ---------- core matching ----------
+  function buildResult(deposits, details, cfg) {
+    // Match each detail file to a bank deposit by AMOUNT (cent-exact, greedy, one-to-one).
+    const usedDep = new Array(deposits.length).fill(false);
+    const pairs = [];          // {detail, deposit}
+    const orphanDetails = [];
+    for (const d of details) {
+      const key = cents(d.total);
+      let di = deposits.findIndex((dep, i) => !usedDep[i] && cents(dep.amount) === key);
+      if (di < 0 && !isNaN(d.fileAmt))                       // fall back to file-name amount
+        di = deposits.findIndex((dep, i) => !usedDep[i] && cents(dep.amount) === cents(d.fileAmt));
+      if (di >= 0) { usedDep[di] = true; pairs.push({ detail: d, deposit: deposits[di] }); }
+      else orphanDetails.push(d);
+    }
+    const orphanDeposits = deposits.filter((_, i) => !usedDep[i]);
+
+    // Assign LOYALE_n chronologically by bank-deposit date.
+    pairs.sort((a, b) => a.deposit.date - b.deposit.date || a.detail.total - b.detail.total);
+    pairs.forEach((p, i) => { p.ref = `${cfg.refPrefix}_${i + 1}`; });
+
+    // Validation: sum(line items) == bank deposit amount
+    pairs.forEach((p) => {
+      p.lineSum = p.detail.items.reduce((s, it) => s + it.amount, 0);
+      p.valid = cents(p.lineSum) === cents(p.deposit.amount);
+    });
+    return { pairs, orphanDetails, orphanDeposits, cfg };
+  }
+
+  function buildImportRows(res) {
+    const rows = [];
+    for (const p of res.pairs) {
+      for (const it of p.detail.items) {
+        rows.push({
+          ref: p.ref, date: p.deposit.date, account: res.cfg.cAccount,
+          received: res.cfg.cReceived, category: res.cfg.cCategory,
+          description: it.txn, amount: it.amount, klass: res.cfg.cClass, reference: p.ref,
+        });
+      }
+    }
+    return rows;
+  }
+
+  function classifyJE(res, payIndex) {
+    // A deposit is "matched" if ANY of its line-item Transaction IDs exists in the payments column.
+    res.pairs.forEach((p) => {
+      let hits = 0;
+      if (payIndex) for (const it of p.detail.items) if (payIndex.has(it.txn)) hits++;
+      p.jeMatched = payIndex ? hits > 0 : null;
+      p.jeHits = hits;
+    });
+  }
+
+  // ---------- xlsx writers (ExcelJS) ----------
+  async function writeImportWorkbook(res, importRows) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Import", { views: [{ state: "frozen", ySplit: 1 }] });
+    const headers = ["Ref", "Date", "Account", "Received from", "Account (Category)", "Description", "Amount", "Class", "Reference"];
+    ws.columns = [
+      { width: 12 }, { width: 12 }, { width: 26 }, { width: 26 }, { width: 26 },
+      { width: 18 }, { width: 14 }, { width: 12 }, { width: 12 },
+    ];
+    // header
+    const hr = ws.addRow(headers);
+    hr.eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+      c.alignment = { vertical: "middle", horizontal: "center" };
+      c.border = thin();
+    });
+    hr.height = 20;
+
+    let rIdx = 2, shade = false, grand = 0, grandCount = 0;
+    const groups = groupBy(importRows, (r) => r.ref);
+    for (const ref of Object.keys(groups)) {
+      const grp = groups[ref];
+      shade = !shade;                            // alternate shading per REF group
+      let sub = 0;
+      for (const r of grp) {
+        const row = ws.addRow([r.ref, fmtDate(r.date), r.account, r.received, r.category, r.description, r.amount, r.klass, r.reference]);
+        styleData(row, shade);
+        row.getCell(7).numFmt = '$#,##0.00';
+        sub += r.amount; rIdx++;
+      }
+      // subtotal per REF
+      sub = Math.round(sub * 100) / 100;
+      const st = ws.addRow([`${ref} subtotal`, "", "", "", "", `${grp.length} txns`, sub, "", ""]);
+      st.eachCell((c, n) => {
+        c.font = { bold: true }; c.border = thin();
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF2FA" } };
+        if (n === 7) c.numFmt = '$#,##0.00';
+      });
+      grand += sub; grandCount += grp.length; rIdx++;
+    }
+    // grand total
+    grand = Math.round(grand * 100) / 100;
+    const gt = ws.addRow(["GRAND TOTAL", "", "", "", "", `${grandCount} txns`, grand, "", ""]);
+    gt.eachCell((c, n) => {
+      c.font = { bold: true, color: { argb: "FF1F3864" } }; c.border = thin();
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDFE6F4" } };
+      if (n === 7) c.numFmt = '$#,##0.00';
+    });
+    return wb;
+  }
+
+  async function writeJEWorkbook(res) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Journal Entries", { views: [{ state: "frozen", ySplit: 1 }] });
+    const headers = ["Journal No", "Journal Date", "Memo", "Account", "Amount", "Description", "Name", "Location", "Class", "Book"];
+    ws.columns = [{ width: 16 }, { width: 13 }, { width: 34 }, { width: 30 }, { width: 14 }, { width: 22 }, { width: 24 }, { width: 12 }, { width: 12 }, { width: 10 }];
+    const hr = ws.addRow(headers);
+    hr.eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+      c.alignment = { horizontal: "center" }; c.border = thin();
+    });
+    hr.height = 20;
+
+    const cfg = res.cfg;
+    let shade = false;
+    res.pairs.forEach((p, i) => {
+      const matched = p.jeMatched === true;
+      const target = matched ? cfg.jMatched : cfg.jUnmatched;
+      const jno = `JE-${p.ref}`;
+      const memo = `${p.ref} — ${matched ? "matched to payments" : "no payment match"} — deposit ${fmtDate(p.deposit.date)} ${money(p.deposit.amount)}`;
+      shade = !shade;
+      // Line 1: debit target account (money moves INTO target)
+      addJE(ws, [jno, fmtDate(p.deposit.date), memo, target, p.deposit.amount, `${p.ref} deposit`, cfg.cReceived, "", cfg.cClass, "Accrual"], shade);
+      // Line 2: credit clearing account
+      addJE(ws, [jno, fmtDate(p.deposit.date), memo, cfg.jClearing, -p.deposit.amount, `${p.ref} clearing`, cfg.cReceived, "", cfg.cClass, "Accrual"], shade);
+    });
+    return wb;
+  }
+
+  function addJE(ws, arr, shade) {
+    const row = ws.addRow(arr);
+    row.eachCell((c, n) => {
+      c.border = thin();
+      if (shade) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F9FD" } };
+      if (n === 5) { c.numFmt = '$#,##0.00;[Red]-$#,##0.00'; c.alignment = { horizontal: "right" }; }
+    });
+  }
+
+  function thin() {
+    const s = { style: "thin", color: { argb: "FFD9DEE8" } };
+    return { top: s, left: s, bottom: s, right: s };
+  }
+  function styleData(row, shade) {
+    row.eachCell((c) => {
+      c.border = thin();
+      if (shade) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7FC" } };
+    });
+  }
+  function groupBy(arr, fn) {
+    const o = {};
+    for (const x of arr) { const k = fn(x); (o[k] = o[k] || []).push(x); }
+    return o;
+  }
+  async function downloadWorkbook(wb, filename) {
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  // ---------- UI wiring ----------
+  const bankInput = $("bankInput"), detailInput = $("detailInput"), payInput = $("payInput");
+
+  function setDrop(dropId, nameId, text, filled) {
+    $(dropId).classList.toggle("filled", filled);
+    $(nameId).textContent = text || "";
+  }
+  function refreshReady() {
+    const ok = state.bankFile && state.detailFiles.length;
+    $("processBtn").disabled = !ok;
+    $("readyHint").textContent = ok ? "Ready — click to process." : "Upload a bank deposit file and at least one detail file.";
+  }
+
+  bankInput.addEventListener("change", (e) => {
+    state.bankFile = e.target.files[0] || null;
+    setDrop("dropBank", "bankFileName", state.bankFile && state.bankFile.name, !!state.bankFile);
+    refreshReady();
+  });
+  detailInput.addEventListener("change", (e) => {
+    state.detailFiles = Array.from(e.target.files || []);
+    const t = state.detailFiles.length ? `${state.detailFiles.length} file(s): ` + state.detailFiles.map((f) => f.name).join(", ") : "";
+    setDrop("dropDetail", "detailFileName", t, !!state.detailFiles.length);
+    refreshReady();
+  });
+  payInput.addEventListener("change", async (e) => {
+    state.payFile = e.target.files[0] || null;
+    setDrop("dropPay", "payFileName", state.payFile && state.payFile.name, !!state.payFile);
+    const sel = $("payMatchCol");
+    sel.innerHTML = "";
+    if (state.payFile) {
+      try {
+        state.payHeaders = await readPayHeaders(state.payFile);
+        state.payHeaders.forEach((h, i) => {
+          const o = document.createElement("option"); o.value = i; o.textContent = h || `Column ${i + 1}`; sel.appendChild(o);
+        });
+        // auto-pick a reference-like column: prefer an exact "Reference No"/"Reference Number"
+        const H = state.payHeaders.map(norm);
+        let guess = H.findIndex((h) => h === "reference no" || h === "reference number" || h === "reference");
+        if (guess < 0) guess = H.findIndex((h) => h.includes("reference") && !h.includes("receive"));
+        if (guess < 0) guess = H.findIndex((h) => h.includes("ref no") && !h.includes("receive"));
+        sel.value = guess >= 0 ? guess : 0;
+      } catch (err) {
+        const o = document.createElement("option"); o.textContent = "Could not read headers"; sel.appendChild(o);
+      }
+    } else {
+      const o = document.createElement("option"); o.value = ""; o.textContent = "— upload payments file —"; sel.appendChild(o);
+    }
+  });
+
+  document.querySelectorAll(".clear").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const w = btn.dataset.clear;
+      if (w === "bank") { state.bankFile = null; bankInput.value = ""; setDrop("dropBank", "bankFileName", "", false); }
+      if (w === "detail") { state.detailFiles = []; detailInput.value = ""; setDrop("dropDetail", "detailFileName", "", false); }
+      if (w === "pay") { state.payFile = null; payInput.value = ""; setDrop("dropPay", "payFileName", "", false); payInput.dispatchEvent(new Event("change")); }
+      refreshReady();
+    });
+  });
+  // drag styling
+  ["dropBank", "dropDetail", "dropPay"].forEach((id) => {
+    const el = $(id);
+    ["dragenter", "dragover"].forEach((ev) => el.addEventListener(ev, (e) => { e.preventDefault(); el.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach((ev) => el.addEventListener(ev, () => el.classList.remove("dragover")));
+  });
+
+  function showError(msg) {
+    const b = $("errBox"); b.textContent = "⚠ " + msg; b.classList.remove("hidden");
+  }
+
+  $("processBtn").addEventListener("click", async () => {
+    $("errBox").classList.add("hidden");
+    $("processBtn").disabled = true; $("processBtn").textContent = "⏳ Processing…";
+    try {
+      const cfg = {
+        refPrefix: $("refPrefix").value.trim() || "LOYALE",
+        cAccount: $("cAccount").value, cReceived: $("cReceived").value, cCategory: $("cCategory").value,
+        cClass: $("cClass").value, jClearing: $("jClearing").value, jMatched: $("jMatched").value, jUnmatched: $("jUnmatched").value,
+      };
+      const deposits = await parseBank(state.bankFile);
+      const details = [];
+      for (const f of state.detailFiles) details.push(await parseDetail(f));
+
+      const res = buildResult(deposits, details, cfg);
+      res.deposits = deposits;
+
+      // JE classification if payments provided
+      let payIndex = null;
+      const colVal = $("payMatchCol").value;
+      if (state.payFile && colVal !== "") payIndex = await buildPaymentIndex(state.payFile, +colVal);
+      classifyJE(res, payIndex);
+      res.hasPay = !!payIndex;
+
+      state.result = res;
+      state.importRows = buildImportRows(res);
+      render(res);
+    } catch (err) {
+      console.error(err);
+      showError(err.message || String(err));
+    } finally {
+      $("processBtn").disabled = false; $("processBtn").textContent = "⚙️ Process & reconcile";
+    }
+  });
+
+  // ---------- rendering ----------
+  function tile(k, v, cls) { return `<div class="tile ${cls || ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+
+  function render(res) {
+    $("resultsCard").classList.remove("hidden");
+    const importRows = state.importRows;
+    const grand = importRows.reduce((s, r) => s + r.amount, 0);
+    const badGroups = res.pairs.filter((p) => !p.valid).length;
+
+    // tiles
+    const tiles = [
+      tile("Deposits matched", res.pairs.length, "ok"),
+      tile("Line items", importRows.length),
+      tile("Import total", money(grand)),
+      tile("Validation", badGroups ? `${badGroups} ✕` : "All OK", badGroups ? "err" : "ok"),
+    ];
+    if (res.orphanDeposits.length) tiles.push(tile("Deposits w/o detail", res.orphanDeposits.length, "warn"));
+    if (res.orphanDetails.length) tiles.push(tile("Details w/o deposit", res.orphanDetails.length, "warn"));
+    if (res.hasPay) {
+      const m = res.pairs.filter((p) => p.jeMatched === true).length;
+      tiles.push(tile("JE matched", m, "ok"));
+      tiles.push(tile("JE unapplied", res.pairs.length - m, "warn"));
+    }
+    $("tiles").innerHTML = tiles.join("");
+
+    // banners
+    let banners = "";
+    if (badGroups) {
+      banners += `<div class="banner err"><b>Validation failed for ${badGroups} deposit group(s).</b> The line-item total does not equal the bank deposit amount — review before importing.</div>`;
+    } else {
+      banners += `<div class="banner ok"><b>Validation passed.</b> Every LOYALE group's line-item total equals its bank deposit amount.</div>`;
+    }
+    if (res.orphanDeposits.length) {
+      banners += `<div class="banner warn"><b>${res.orphanDeposits.length} bank deposit(s) have no matching detail file</b> — not included in the import sheet:<ul>` +
+        res.orphanDeposits.map((d) => `<li>${fmtDate(d.date)} — ${money(d.amount)}${d.description ? " — " + esc(d.description) : ""}</li>`).join("") + `</ul></div>`;
+    }
+    if (res.orphanDetails.length) {
+      banners += `<div class="banner warn"><b>${res.orphanDetails.length} detail file(s) matched no bank deposit</b> (by amount):<ul>` +
+        res.orphanDetails.map((d) => `<li>${esc(d.name)} — total ${money(d.total)}</li>`).join("") + `</ul></div>`;
+    }
+    if (!res.hasPay) banners += `<div class="banner warn">Upload a <b>payments file</b> and pick a match column to generate Journal Entries.</div>`;
+    $("banners").innerHTML = banners;
+
+    // match table
+    let mt = `<tr><th>Ref</th><th>Deposit date</th><th class="num">Bank amount</th><th class="num">Line-item total</th><th class="num">Txns</th><th>Detail file</th><th>Validation</th>${res.hasPay ? "<th>Payment match</th>" : ""}</tr>`;
+    res.pairs.forEach((p) => {
+      mt += `<tr><td><span class="pill ref">${p.ref}</span></td><td>${fmtDate(p.deposit.date)}</td>` +
+        `<td class="num">${money(p.deposit.amount)}</td><td class="num">${money(p.lineSum)}</td>` +
+        `<td class="num">${p.detail.items.length}</td><td>${esc(p.detail.name)}</td>` +
+        `<td>${p.valid ? '<span class="pill ok">OK</span>' : '<span class="pill err">MISMATCH</span>'}</td>` +
+        (res.hasPay ? `<td>${p.jeMatched ? `<span class="pill ok">matched (${p.jeHits})</span>` : '<span class="pill warn">unapplied</span>'}</td>` : "") + `</tr>`;
+    });
+    $("matchTable").innerHTML = mt;
+
+    // import preview (first 60 rows)
+    const cols = ["Ref", "Date", "Account", "Received from", "Account (Category)", "Description", "Amount", "Class", "Reference"];
+    let it = "<tr>" + cols.map((c, i) => `<th class="${i === 6 ? "num" : ""}">${c}</th>`).join("") + "</tr>";
+    const groups = groupBy(importRows, (r) => r.ref);
+    let shown = 0;
+    for (const ref of Object.keys(groups)) {
+      const g = groups[ref];
+      for (const r of g) {
+        if (shown < 60) {
+          it += `<tr><td><span class="pill ref">${r.ref}</span></td><td>${fmtDate(r.date)}</td><td>${esc(r.account)}</td>` +
+            `<td>${esc(r.received)}</td><td>${esc(r.category)}</td><td>${esc(r.description)}</td>` +
+            `<td class="num">${money(r.amount)}</td><td>${esc(r.klass)}</td><td>${esc(r.reference)}</td></tr>`;
+          shown++;
+        }
+      }
+      const sub = g.reduce((s, r) => s + r.amount, 0);
+      it += `<tr class="subtotal"><td colspan="5">${ref} subtotal</td><td>${g.length} txns</td><td class="num">${money(sub)}</td><td colspan="2"></td></tr>`;
+    }
+    it += `<tr class="grand"><td colspan="5">GRAND TOTAL</td><td>${importRows.length} txns</td><td class="num">${money(grand)}</td><td colspan="2"></td></tr>`;
+    if (importRows.length > 60) it += `<tr><td colspan="9" class="muted">…preview shows first 60 line items; full data is in the download.</td></tr>`;
+    $("importTable").innerHTML = it;
+    $("rowCount").textContent = importRows.length;
+
+    // JE table + button
+    if (res.hasPay) {
+      $("jeSection").classList.remove("hidden"); $("dlJE").classList.remove("hidden");
+      let jt = `<tr><th>Journal No</th><th>Date</th><th>Account</th><th class="num">Amount</th><th>Type</th><th>Memo</th></tr>`;
+      res.pairs.forEach((p) => {
+        const matched = p.jeMatched === true;
+        const target = matched ? res.cfg.jMatched : res.cfg.jUnmatched;
+        jt += `<tr><td>JE-${p.ref}</td><td>${fmtDate(p.deposit.date)}</td><td>${esc(target)}</td><td class="num">${money(p.deposit.amount)}</td>` +
+          `<td>${matched ? '<span class="pill ok">matched</span>' : '<span class="pill warn">unapplied</span>'}</td><td>${esc(p.ref)} → via ${esc(res.cfg.jClearing)}</td></tr>`;
+        jt += `<tr><td></td><td></td><td>${esc(res.cfg.jClearing)}</td><td class="num">${money(-p.deposit.amount)}</td><td class="muted">offset</td><td></td></tr>`;
+      });
+      $("jeTable").innerHTML = jt;
+      $("jeCount").textContent = `${res.pairs.length} entries (${res.pairs.filter((p) => p.jeMatched).length} matched, ${res.pairs.filter((p) => !p.jeMatched).length} unapplied)`;
+    } else {
+      $("jeSection").classList.add("hidden"); $("dlJE").classList.add("hidden");
+    }
+
+    $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+  // ---------- downloads ----------
+  $("dlImport").addEventListener("click", async () => {
+    if (!state.result) return;
+    const wb = await writeImportWorkbook(state.result, state.importRows);
+    await downloadWorkbook(wb, `Loyale_Deposit_Import_${ymd(new Date())}.xlsx`);
+  });
+  $("dlJE").addEventListener("click", async () => {
+    if (!state.result || !state.result.hasPay) return;
+    const wb = await writeJEWorkbook(state.result);
+    await downloadWorkbook(wb, `Loyale_Journal_Entries_${ymd(new Date())}.xlsx`);
+  });
+})();
+
+  </script>
+</body>
+</html>
