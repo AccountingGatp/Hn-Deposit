@@ -311,6 +311,7 @@
         groups.set(gk, {
           keyType: b.acctType, key: b.acctKey,
           bills: [], catCounts: new Map(), classCounts: new Map(),
+          splitCat: 0, splitClass: 0,
           payees: new Set(), total: 0,
         });
       }
@@ -318,8 +319,12 @@
       g.bills.push(b);
       g.total += b.total;
       g.payees.add(b.payee);
-      g.catCounts.set(b.category, (g.catCounts.get(b.category) || 0) + 1);
-      g.classCounts.set(b.klass, (g.classCounts.get(b.klass) || 0) + 1);
+      // A Category/Class of "-Split-" is a QuickBooks item-split, not a real
+      // distinct value — count it separately so it never triggers a mismatch.
+      if (isSplitPlaceholder(b.category)) g.splitCat += 1;
+      else g.catCounts.set(b.category, (g.catCounts.get(b.category) || 0) + 1);
+      if (isSplitPlaceholder(b.klass)) g.splitClass += 1;
+      else g.classCounts.set(b.klass, (g.classCounts.get(b.klass) || 0) + 1);
     }
 
     // Status + majority (review suggestion only) per group.
@@ -331,15 +336,20 @@
       if (catMis && clsMis) status = 'CATEGORY+CLASS MISMATCH';
       else if (catMis) status = 'CATEGORY MISMATCH';
       else if (clsMis) status = 'CLASS MISMATCH';
+      const splitNote = (base, n) => {
+        if (!n) return base;
+        const tag = n + ' –Split–';
+        return base ? base + ' · ' + tag : tag;
+      };
       groupList.push({
         keyType: g.keyType,
         key: g.key,
         billCount: g.bills.length,
         total: g.total,
         catCount: g.catCounts.size,
-        catText: fmtCounts(g.catCounts),
+        catText: splitNote(fmtCounts(g.catCounts), g.splitCat),
         classCount: g.classCounts.size,
-        classText: fmtCounts(g.classCounts),
+        classText: splitNote(fmtCounts(g.classCounts), g.splitClass),
         majorityCategory: majorityOf(g.catCounts),
         majorityClass: majorityOf(g.classCounts),
         status,
@@ -367,9 +377,9 @@
           srcRow: b.srcRow, date: b.date, no: b.no, payee: b.payee,
           keyDisplay: (g.keyType === 'name' ? '[name] ' : '') + g.key,
           klass: b.klass, majorityClass: g.majorityClass,
-          isMinorityClass: g.clsMis && b.klass !== g.majorityClass,
+          isMinorityClass: g.clsMis && !isSplitPlaceholder(b.klass) && b.klass !== g.majorityClass,
           category: b.category, majorityCategory: g.majorityCategory,
-          isMinorityCat: g.catMis && b.category !== g.majorityCategory,
+          isMinorityCat: g.catMis && !isSplitPlaceholder(b.category) && b.category !== g.majorityCategory,
           total: b.total, memo: b.memo, status: g.status,
         });
       });

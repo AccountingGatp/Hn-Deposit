@@ -79,6 +79,7 @@
           <ul>
             <li>The account number is read from the <b>Memo</b>: a leading 4+ digit number (leading zeros preserved), otherwise the ship-to name up to “340B”.</li>
             <li>Bills categorised as <b>“Pharmacy Expense”</b> are excluded before grouping.</li>
+            <li>A Category or Class of <b>“-Split-”</b> is a QuickBooks item-split — it’s treated as the same, not a separate value, so it never triggers a mismatch on its own (shown as “N –Split–” for reference).</li>
             <li>Every distinct Category/Class is shown with its bill count — the tool never asserts which value is “correct”; any majority is a review suggestion only.</li>
             <li>Output: a 4-sheet GATP workbook (Summary · Account Reconciliation · Exceptions Detail · No Account #).</li>
           </ul>
