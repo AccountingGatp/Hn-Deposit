@@ -5,7 +5,8 @@ QuickBooks export, review the findings on screen, and download a **GATP-format
 Excel workbook**. **All processing runs in the browser** — the uploaded file
 never leaves the user's machine (only the spreadsheet libraries load from a CDN).
 
-Live app: the site root of this deployment. Source lives under `ap-review/`.
+**Live app:** https://gatp-ap-review-phase1-gatp.vercel.app/ (deployed on Vercel).
+Source lives under `ap-review/`.
 
 ---
 
@@ -82,6 +83,12 @@ Both load from CDN. Uploaded data is parsed and written entirely client-side.
 
 ## Deploy
 
-Static site — no build step. Deployed to Vercel from these files (the app is the
-site root). Locally: `python3 -m http.server` from the repo root, then open
-`/ap-review/`.
+Static site — no build step.
+
+- **Live:** https://gatp-ap-review-phase1-gatp.vercel.app/ (Vercel project
+  `gatp-ap-review-phase1`, team `gatp`). Vercel Authentication is disabled so the
+  page is publicly reachable.
+- **Self-contained build:** `dist/index.html` is a single-file version (CSS + JS
+  inlined; SheetJS/ExcelJS from CDN). Host it anywhere or open it directly.
+- **Locally from source:** `python3 -m http.server` from the repo root, then open
+  `/ap-review/`.
