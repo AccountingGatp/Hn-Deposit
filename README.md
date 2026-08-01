@@ -1,85 +1,95 @@
-# Bank Deposit → QBO Import Sheet
+# GATP Accounting Tools
 
-A self-service web page that turns a **bank deposits export** into a
-**QuickBooks Online–ready import workbook** with a built-in reconciliation —
-following the GATP SOP *"Bank Deposit to QBO Import Sheet (with Reconciliation)."*
+Browser-based bookkeeping utilities by **GATP Solutions**. Every tool runs
+**entirely in the browser** — no server, and no financial data ever leaves the
+user's machine. `index.html` is a small hub linking to each tool.
 
-Anyone on the team can open the page, drop in two files, set three values, and
-download a formatted `.xlsx`. **Everything runs in the browser** — no server, and
-no financial data ever leaves the user's machine.
+| Tool | Page | What it does |
+|---|---|---|
+| **Payroll Journal Entry → QBO** | `payroll-je.html` | Build a balanced payroll JE in RightTool import format for QuickBooks Online. |
+| **Bank Deposit → QBO Import Sheet** | `bank-deposit.html` | Convert a bank deposits export into a QBO import workbook with reconciliation. |
 
 ---
 
-## How to use
+## Payroll Journal Entry → QBO (RightTool import)
 
-1. Open `index.html` (locally or from wherever you host it — see **Deploy** below).
-2. **Step 1 — Upload two files**
-   - **Bank transactions** (`.csv`, `.xls`, or `.xlsx`) with columns
-     `Posted Date`, `Full description`, `Amount`.
-   - **Customers list** (`.xls`/`.xlsx` exported from QuickBooks) — the `Name`
-     column is the master customer list.
-3. **Step 2 — Set parameters**
-   - **Starting SNo.** — first serial number (increments by 1 per row).
-   - **Accounts** — e.g. `Undeposited Funds` (same for every row).
-   - **Class** — e.g. `Corporate` (leave blank if unused).
-   - **Client** — used in the output file name.
-4. **Step 3 — Review & download**
-   - See the reconciliation (Processed + Left = Bank total → **OK/MISMATCH**).
-   - Assign a customer to any row flagged **⚠ SELECT CUSTOMER**.
-   - Download `‹Client›_QBO_Deposit_Import_‹range›.xlsx`.
+Implements the GATP *"Payroll Journal Entry for QBO (RightTool import)"* SOP.
+You enter a pay period's payroll detail (from the provider's **Payroll Details**
+report) and the tool produces one combined, self-balancing journal entry as a
+line table in RightTool format:
 
-## What the tool does (SOP rules)
+```
+ACCOUNT | DEBITS | CREDITS | DESCRIPTION | NAME | LOCATION | CLASS
+```
 
-- **Processes only** positive amounts whose memo contains a TRN in the pattern
-  `TRN*1*<number>*`. Everything else (debits/transfers out, deposits with no TRN)
-  goes to the **Not Processed** sheet with a plain-language reason — never dropped.
-- **Customer name** is chosen **only** from your Customers list. Built-in mappings
-  for this client:
-  | Bank memo contains | Customer |
-  |---|---|
-  | CAREFIRST GHMSI / OF MD / BLUECH / ADVANT / MEDGAP, or plain GHMSI | **BCBS** |
-  | CFMI / CFBC **FEP Non-Pos** | **FEDERAL EMPLOYEE** |
-  | CFMI **FEP Postal** | **Fep Postal** |
-  | **Wellpoint** MD5C | **Wellpoint** |
-  | **36 TREAS** | **36 TREAS** |
+### How to use
 
-  Unrecognised payers are matched by name where possible, otherwise flagged for a
-  manual pick (the tool never invents a name that isn't on your list).
-- **Description** and **Memo** = the TRN number, stored as **text** so leading
-  digits are preserved.
+1. Open `payroll-je.html`.
+2. (Optional) Click **Load worked example** to see the known-good Trinity 7/21
+   run, or **Import RightTool CSV** to review/validate an existing export.
+3. **Entry settings** — Class (defaults to `Consolidated:Non 340B`), Location
+   (blank), and the State used in the `<ST> SUI-ER` account (e.g. `NV`).
+4. **W-2 employees** — Name (as it appears in QBO), Gross (Regular), FED FIT,
+   FED SOCSEC, FED MEDCARE, Net Pay. Leave a tax blank/0 and that line is
+   skipped. The **Check** column flags any row that doesn't self-balance
+   (gross = taxes + net).
+5. **1099 contractors** — Name, Compensation.
+6. **Employer taxes** — the company-total SOCSEC-ER, MEDCARE-ER, `<ST>` SUI-ER,
+   and FUTA-ER (entered once, blank NAME).
+7. **Build & validate JE** — review the reconciliation tiles (debits = credits,
+   Payroll Payable total) and the line table, then **Download RightTool CSV** or
+   **Copy table (TSV)**.
 
-## Output workbook (3 sheets, GATP house style)
+### The rules it applies (from the SOP)
 
-- **QBO Import** — `SNo. | Date | Customer name | Accounts | Description | Amount |
-  Memo | Class`, with a `=SUM` total row.
-- **Not Processed** — `Date | Bank Description | Amount | Reason` (reason also as a
-  cell comment).
-- **Reconciliation** — all-formula cross-checks pulling from the other two sheets,
-  ending in an `OK / MISMATCH` check cell.
+- **W-2 employees:** debit `Payroll Expenses:Payroll wages` (Regular); credit
+  `Payroll Payable:FED FIT` / `FED SOCSEC` / `FED MEDCARE` for each tax actually
+  withheld; credit `Payroll Payable` for net pay. Only withheld taxes get a line.
+- **1099 contractors:** debit `Payroll Expenses:1099 Compensation`, credit
+  `Payroll Payable`.
+- **Employer taxes (once, company level, blank NAME):**
+  - `Payroll Expenses:Payroll Taxes:FED SOCSEC` / `Payroll Payable:FED SOCSEC-ER`
+  - `Payroll Expenses:Payroll Taxes:FED MEDCARE` / `Payroll Payable:FED MEDCARE-ER`
+  - `Payroll Expenses:Payroll Taxes:<ST> SUI-ER` / `Payroll Payable:<ST> SUI-ER`
+  - `Payroll Expenses:Payroll Taxes:FED FUTA` / `Payroll Payable:FED FUTA-ER` (if present)
+- **Validation:** every employee block self-balances; total debits = total
+  credits; anything that doesn't reconcile is **flagged, never forced**.
+- LOCATION is blank and CLASS is `Consolidated:Non 340B` on every line unless
+  changed in settings. Amounts keep the `$#,##0.00` format.
 
-Formatting: navy `#1F3864` header, white bold Arial, alternating `#D9E1F2` fills,
-thin borders, frozen header row, gridlines off, Arial 10 body, `#,##0.00` amounts.
+Output file: `‹Client›_Payroll_JE_‹date›.csv`.
+
+---
+
+## Bank Deposit → QBO Import Sheet
+
+See **[bank-deposit.html](bank-deposit.html)** — turns a bank deposits export
+into a formatted 3-sheet QBO import workbook (`.xlsx`) with a reconciliation.
+(SheetJS + ExcelJS are vendored in `vendor/` so it works offline.)
+
+---
 
 ## Deploy
 
-It's a static site — host the folder anywhere:
+Static site — host the folder anywhere. No build step.
 
-- **GitHub Pages:** repo → Settings → Pages → deploy from this branch, root.
-- **Any static host / intranet:** copy the folder and serve it.
-- **Local:** just open `index.html`, or run `python3 -m http.server` in the folder.
-
-No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
-[ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
-`vendor/` so the page works fully offline.
+- **Vercel:** import the repo (or run `vercel`); `vercel.json` enables clean URLs.
+- **GitHub Pages / any static host:** serve the folder as-is.
+- **Local:** open `index.html`, or run `python3 -m http.server` in the folder.
 
 ## Project layout
 
 ```
-index.html              # the page
-assets/styles.css       # GATP styling
-assets/core.js          # SOP logic (parsing, TRN, customer mapping) — DOM-free, unit-testable
-assets/xlsx-build.js    # builds the styled 3-sheet workbook (ExcelJS)
-assets/app.js           # UI controller (file reading, review table, download)
-vendor/xlsx.full.min.js # SheetJS (reads .csv/.xls/.xlsx)
-vendor/exceljs.min.js   # ExcelJS (writes styled .xlsx with formulas & comments)
+index.html                # tool hub (landing page)
+payroll-je.html           # Payroll JE → QBO tool
+bank-deposit.html         # Bank Deposit → QBO tool
+assets/payroll-core.js    # Payroll JE SOP logic (DOM-free, unit-testable)
+assets/payroll-app.js     # Payroll JE UI controller
+assets/payroll.css        # Payroll JE / hub styling
+assets/styles.css         # shared GATP styling
+assets/core.js            # Bank tool logic
+assets/app.js             # Bank tool UI
+assets/xlsx-build.js      # Bank tool workbook builder (ExcelJS)
+vendor/                   # SheetJS + ExcelJS (bank tool, vendored — no CDN)
+vercel.json               # static hosting config
 ```

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Payroll Journal Entry → QBO (RightTool) | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EJE%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Build a balanced payroll journal entry in RightTool import format for QuickBooks Online. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <link rel="stylesheet" href="assets/payroll.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a href="index.html" class="backlink">← All GATP tools</a>
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Payroll Journal Entry → QBO</h1>
+          <p>Enter a pay period's payroll detail → get a balanced RightTool-format JE, ready to paste or import into QuickBooks Online.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Everything runs in your browser. No payroll data is uploaded anywhere.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Quick-start -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Start</h2>
+      <p class="hint">Fill the tables from the payroll provider's <b>Payroll Details</b> report, or load the worked example to see the exact output.</p>
+      <div class="actions">
+        <button class="btn btn-ghost" id="loadExampleBtn">📋 Load worked example (Trinity 7/21)</button>
+        <label class="btn btn-ghost" style="cursor:pointer;">📥 Import RightTool CSV
+          <input type="file" id="importCsv" accept=".csv,text/csv" hidden />
+        </label>
+        <button class="btn btn-ghost" id="clearAllBtn">🗑️ Clear all</button>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Entry settings</h2>
+      <p class="hint">Applied to every line. CLASS defaults to the standard value; LOCATION is normally blank.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="klass">Class</label>
+          <input type="text" id="klass" value="Consolidated:Non 340B" />
+          <div class="sub">Same on every line unless told otherwise.</div>
+        </div>
+        <div class="field">
+          <label for="location">Location</label>
+          <input type="text" id="location" placeholder="(blank)" />
+          <div class="sub">Usually left blank.</div>
+        </div>
+        <div class="field">
+          <label for="state">State (for SUI-ER account)</label>
+          <input type="text" id="state" value="NV" maxlength="2" style="text-transform:uppercase" />
+          <div class="sub">e.g. NV → <code>… : NV SUI-ER</code></div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file-name prefix</label>
+          <input type="text" id="client" value="Trinity" />
+          <div class="sub">Used in the downloaded file name.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- W-2 employees -->
+    <section class="card">
+      <h2><span class="step-n">3</span> W-2 employees</h2>
+      <p class="hint">Wages debit <code>Payroll Expenses:Payroll wages</code>; each tax credits its payable; net credits <code>Payroll Payable</code>.
+        Leave a tax <b>blank/0</b> and its line is skipped. Each row must self-balance (gross = taxes + net).</p>
+      <div class="tablewrap">
+        <table class="grid" id="empTable">
+          <thead><tr>
+            <th>NAME (as in QBO)</th><th class="n">Gross (Regular)</th><th class="n">FED FIT</th>
+            <th class="n">FED SOCSEC</th><th class="n">FED MEDCARE</th><th class="n">Net Pay</th>
+            <th class="n">Check</th><th></th>
+          </tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-ghost" id="addEmpBtn">＋ Add employee</button>
+        <button class="btn btn-ghost" id="pasteEmpBtn">📋 Paste rows…</button>
+      </div>
+    </section>
+
+    <!-- 1099 contractors -->
+    <section class="card">
+      <h2><span class="step-n">4</span> 1099 contractors</h2>
+      <p class="hint">Each debits <code>Payroll Expenses:1099 Compensation</code> and credits <code>Payroll Payable</code>.</p>
+      <div class="tablewrap">
+        <table class="grid" id="conTable">
+          <thead><tr><th>NAME (as in QBO)</th><th class="n">1099 Compensation</th><th></th></tr></thead>
+          <tbody id="conBody"></tbody>
+        </table>
+      </div>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-ghost" id="addConBtn">＋ Add contractor</button>
+        <button class="btn btn-ghost" id="pasteConBtn">📋 Paste rows…</button>
+      </div>
+    </section>
+
+    <!-- Employer taxes -->
+    <section class="card">
+      <h2><span class="step-n">5</span> Employer taxes <span class="muted" style="font-weight:400;font-size:12px;">— company totals, entered once</span></h2>
+      <p class="hint">From the report's Company / Pay-Frequency totals. Each entered once (blank NAME). Leave 0 to skip.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="erSocsec">FED SOCSEC-ER</label>
+          <input type="text" id="erSocsec" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erMedcare">FED MEDCARE-ER</label>
+          <input type="text" id="erMedcare" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erSui"><span id="suiLabel">NV</span> SUI-ER</label>
+          <input type="text" id="erSui" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erFuta">FED FUTA-ER <span class="muted">(if present)</span></label>
+          <input type="text" id="erFuta" inputmode="decimal" placeholder="0.00" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Generate -->
+    <section class="card">
+      <h2><span class="step-n">6</span> Build the journal entry</h2>
+      <div class="actions">
+        <button class="btn btn-primary" id="buildBtn">⚙️ Build &amp; validate JE</button>
+        <span class="muted" id="buildHint" style="font-size:13px;">Uses the values above.</span>
+      </div>
+      <div id="flagBox" class="err hidden"></div>
+    </section>
+
+    <!-- Results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">7</span> Review &amp; export</h2>
+      <p class="hint">Confirm it balances and ties to the report, then export.</p>
+      <div class="tiles" id="tiles"></div>
+
+      <h3 class="section-title">Journal entry — <span id="jeCount"></span> lines</h3>
+      <div class="tablewrap"><table class="data" id="jeTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download RightTool CSV</button>
+        <button class="btn btn-ghost" id="copyBtn">📋 Copy table (TSV)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Payroll JE → QBO (RightTool import) · Runs offline in your browser ·
+      Output: <code>&lt;Client&gt;_Payroll_JE_&lt;date&gt;.csv</code>
+    </div>
+  </main>
+
+  <!-- Paste modal -->
+  <div class="modal hidden" id="pasteModal">
+    <div class="modal-box">
+      <h3 id="pasteTitle">Paste rows</h3>
+      <p class="hint" id="pasteHelp"></p>
+      <textarea id="pasteArea" rows="8" placeholder="Paste tab / comma / space separated rows…"></textarea>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-primary" id="pasteApply">Add rows</button>
+        <button class="btn btn-ghost" id="pasteCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/payroll-core.js"></script>
+  <script src="assets/payroll-app.js"></script>
+</body>
+</html>

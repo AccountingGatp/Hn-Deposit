@@ -1,0 +1,73 @@
+/* Payroll JE tool — additions on top of the shared GATP styles.css */
+
+.backlink {
+  display: inline-block; color: #c9d5ee; text-decoration: none; font-size: 12.5px;
+  margin-bottom: 12px;
+}
+.backlink:hover { color: #fff; text-decoration: underline; }
+
+/* Editable grids */
+table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.grid th {
+  background: var(--navy); color: #fff; text-align: left; padding: 8px 10px; font-weight: 700;
+  white-space: nowrap; font-size: 12px; text-transform: uppercase; letter-spacing: .3px;
+}
+table.grid th.n { text-align: right; }
+table.grid td { padding: 4px 6px; border-bottom: 1px solid #eef1f7; }
+table.grid td.n { text-align: right; }
+table.grid input {
+  width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px;
+  font-size: 13px; font-family: inherit; background: #fff; color: var(--ink);
+}
+table.grid input.cell-num { text-align: right; font-variant-numeric: tabular-nums; max-width: 130px; }
+table.grid input:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+
+.check-cell { font-weight: 700; font-size: 12.5px; white-space: nowrap; min-width: 64px; }
+.check-cell.ok { color: var(--ok); }
+.check-cell.bad { color: var(--warn); }
+
+.rowdel {
+  border: none; background: #f0f0f4; color: #8a94a8; width: 26px; height: 26px; border-radius: 6px;
+  cursor: pointer; font-size: 13px; line-height: 1;
+}
+.rowdel:hover { background: #fdeaea; color: var(--warn); }
+
+/* JE result table grouping + totals */
+table.data tr.grpstart td { border-top: 2px solid #cdd8ee; }
+table.data tr.totalrow td { background: var(--band) !important; font-weight: 800; color: var(--navy); border-top: 2px solid var(--navy); }
+
+/* Flags box (review, non-fatal) */
+.flags {
+  background: #fff7ed; border: 1px solid #f3d9b5; color: #92500c; border-radius: 8px;
+  padding: 12px 16px; margin-top: 14px; font-size: 13px;
+}
+.flags ul { margin: 6px 0 0; padding-left: 20px; }
+.flags li { margin: 2px 0; }
+
+/* Paste modal */
+.modal {
+  position: fixed; inset: 0; background: rgba(16,32,64,.45); display: grid; place-items: center;
+  z-index: 50; padding: 20px;
+}
+.modal-box {
+  background: #fff; border-radius: 14px; box-shadow: var(--shadow); padding: 22px; width: min(620px, 100%);
+}
+.modal-box h3 { margin: 0 0 6px; color: var(--navy); font-size: 16px; }
+.modal-box textarea {
+  width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; resize: vertical;
+}
+
+/* Tool hub landing */
+.hub { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 24px; }
+@media (max-width: 720px){ .hub { grid-template-columns: 1fr; } }
+.hub a.tool {
+  display: block; text-decoration: none; color: inherit; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 22px; transition: .15s;
+}
+.hub a.tool:hover { transform: translateY(-2px); border-color: var(--navy); }
+.hub .tool .ico { font-size: 28px; }
+.hub .tool h3 { margin: 10px 0 4px; color: var(--navy); font-size: 17px; }
+.hub .tool p { margin: 0; color: var(--muted); font-size: 13px; }
+.hub .tool .go { margin-top: 12px; color: var(--navy); font-weight: 700; font-size: 13px; }
