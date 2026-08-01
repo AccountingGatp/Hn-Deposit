@@ -14,9 +14,9 @@ user's machine. `index.html` is a small hub linking to each tool.
 ## Payroll Journal Entry → QBO (RightTool import)
 
 Implements the GATP *"Payroll Journal Entry for QBO (RightTool import)"* SOP.
-You enter a pay period's payroll detail (from the provider's **Payroll Details**
-report) and the tool produces one combined, self-balancing journal entry as a
-line table in RightTool format:
+You **upload the provider's payroll report and (optionally) your JE template**,
+and the tool extracts the data and produces one combined, self-balancing journal
+entry as a line table in your template's format (default RightTool):
 
 ```
 ACCOUNT | DEBITS | CREDITS | DESCRIPTION | NAME | LOCATION | CLASS
@@ -25,20 +25,24 @@ ACCOUNT | DEBITS | CREDITS | DESCRIPTION | NAME | LOCATION | CLASS
 ### How to use
 
 1. Open `payroll-je.html`.
-2. (Optional) Click **Load worked example** to see the known-good Trinity 7/21
-   run, or **Import RightTool CSV** to review/validate an existing export.
-3. **Entry settings** — Class (defaults to `Consolidated:Non 340B`), Location
-   (blank), and the State used in the `<ST> SUI-ER` account (e.g. `NV`).
-4. **W-2 employees** — Name (as it appears in QBO), Gross (Regular), FED FIT,
-   FED SOCSEC, FED MEDCARE, Net Pay. Leave a tax blank/0 and that line is
-   skipped. The **Check** column flags any row that doesn't self-balance
-   (gross = taxes + net).
-5. **1099 contractors** — Name, Compensation.
-6. **Employer taxes** — the company-total SOCSEC-ER, MEDCARE-ER, `<ST>` SUI-ER,
-   and FUTA-ER (entered once, blank NAME).
-7. **Build & validate JE** — review the reconciliation tiles (debits = credits,
-   Payroll Payable total) and the line table, then **Download RightTool CSV** or
-   **Copy table (TSV)**.
+2. **Upload the Paychex payroll report** — the **Payroll Details** report as a
+   **PDF** (recommended), or a CSV/Excel export. The app reads each employee's
+   wages, taxes and net pay, the 1099 contractor compensation, the state, and
+   the company-total employer taxes, and fills the grids below.
+3. **Upload the JE template** (optional) — the file whose columns you want the
+   JE in (e.g. your RightTool import sheet). The app reads its column order and
+   your default **Class**/**Location**. Skip it to use the standard RightTool
+   format.
+4. **Review the extracted rows** — confirm each **NAME matches your QBO name
+   list** (the report's "Last, First" order may differ) and the amounts are
+   right. The **Check** column flags any employee row where gross ≠ taxes + net.
+   Add/remove/paste rows as needed.
+5. **Build & validate JE** — review the reconciliation tiles (debits = credits,
+   Payroll Payable total) and the line table, then **Download JE** (in the
+   template's format) or **Copy table (TSV)**.
+
+> The PDF/Excel reader libraries (pdf.js, SheetJS) load from a CDN, but your
+> payroll data is parsed entirely in your browser and is never uploaded.
 
 ### The rules it applies (from the SOP)
 

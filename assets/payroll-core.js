@@ -331,32 +331,185 @@
     }).filter(function (c) { return c.name; });
   }
 
-  /* ---- known-good example: Trinity 7/21/2026 run --------------------- */
-  function exampleModel() {
+  /* ==================================================================
+     Paychex "Payroll Details" report parser
+     Reads the text extracted from a Paychex Payroll Details PDF (or a
+     pasted copy of it) and returns a model {settings, employees,
+     contractors, employer}. Best-effort: always review in the grid.
+     ================================================================== */
+  function isNumberLine(s) {
+    // 2,080.00  |  26.0000  |  $1,755.13  |  (50.00) — not dates/SSNs
+    return /^\(?\$?-?[\d,]+\.\d{2,4}\)?$/.test(String(s).trim());
+  }
+
+  function parsePaychexText(text) {
+    var raw = String(text).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length; });
+
+    // Stitch the "FED" / "MEDCARE" label that the PDF splits across two lines.
+    var lines = [];
+    for (var k = 0; k < raw.length; k++) {
+      if (raw[k] === "FED" && raw[k + 1] && /^MEDCARE/.test(raw[k + 1])) { lines.push("FED " + raw[k + 1]); k++; }
+      else lines.push(raw[k]);
+    }
+
+    var employees = [], contractors = [];
+    var employer = { socsec: 0, medcare: 0, sui: 0, futa: 0, extras: [] };
+    var state = "";
+    var flags = [];
+
+    function firstNumberAfter(arr, labelTest, opts) {
+      opts = opts || {};
+      for (var i = 0; i < arr.length; i++) {
+        if (labelTest(arr[i])) {
+          var skip = opts.skip || 0;
+          for (var j = i + 1; j < arr.length; j++) {
+            if (isNumberLine(arr[j])) { if (skip-- > 0) continue; return parseMoney(arr[j]); }
+          }
+        }
+      }
+      return null;
+    }
+    function lastDollarAmount(arr) {
+      for (var i = arr.length - 1; i >= 0; i--) {
+        if (/^\$[\d,]+\.\d{2}$/.test(arr[i])) return parseMoney(arr[i]);
+      }
+      return null;
+    }
+
+    // Split into "Employee:" blocks (stop each at the next Employee/totals marker).
+    var stops = /^(Employee:|Pay Frequency Totals|Company Totals|Total Employees)/;
+    var blocks = [];
+    for (var i = 0; i < lines.length; i++) {
+      if (/^Employee:/.test(lines[i])) {
+        var name = lines[i].replace(/^Employee:\s*/, "").trim();
+        var body = [];
+        for (var j = i + 1; j < lines.length && !stops.test(lines[j]); j++) body.push(lines[j]);
+        blocks.push({ name: name, body: body });
+      }
+    }
+
+    blocks.forEach(function (b) {
+      var body = b.body;
+      var joined = body.join(" ");
+      var is1099 = /1099/.test(joined) && /Compensation/.test(joined) && !/\bRegular\b/.test(joined);
+      var net = lastDollarAmount(body);
+      if (is1099) {
+        var comp = net;
+        if (comp == null) comp = firstNumberAfter(body, function (s) { return /Compensation/.test(s); }, { skip: 1 });
+        contractors.push({ name: b.name, comp: comp || 0 });
+      } else {
+        var fit = firstNumberAfter(body, function (s) { return s === "FED FIT"; }) || 0;
+        var socsec = firstNumberAfter(body, function (s) { return s === "FED SOCSEC"; }) || 0;
+        var medcare = firstNumberAfter(body, function (s) { return s === "FED MEDCARE"; }) || 0;
+        // gross = 3rd number after the "Regular" (Hours, Rate, Amount)
+        var gross = firstNumberAfter(body, function (s) { return s === "Regular"; }, { skip: 2 });
+        if (gross == null) gross = round2(fit + socsec + medcare + (net || 0));
+        employees.push({ name: b.name, gross: gross, fit: fit, socsec: socsec, medcare: medcare, net: net || 0 });
+      }
+    });
+
+    // Employer taxes — prefer "Company Totals", else "Pay Frequency Totals".
+    function totalsSlice(marker) {
+      var start = -1;
+      for (var i = 0; i < lines.length; i++) { if (lines[i].indexOf(marker) === 0) { start = i; break; } }
+      if (start < 0) return null;
+      var out = [];
+      for (var j = start + 1; j < lines.length && !/^Total Employees/.test(lines[j]); j++) out.push(lines[j]);
+      return out;
+    }
+    var totals = totalsSlice("Company Totals") || totalsSlice("Pay Frequency Totals");
+    if (totals) {
+      employer.socsec = firstNumberAfter(totals, function (s) { return s === "FED SOCSEC-ER"; }) || 0;
+      employer.medcare = firstNumberAfter(totals, function (s) { return s === "FED MEDCARE-ER"; }) || 0;
+      var futa = firstNumberAfter(totals, function (s) { return /^FED FUTA-ER$/.test(s); });
+      employer.futa = futa || 0;
+      for (var t = 0; t < totals.length; t++) {
+        var m = /^([A-Z]{2}) SUI-ER$/.exec(totals[t]);
+        if (m) { state = m[1]; employer.sui = firstNumberAfter(totals.slice(t), function (s) { return s === totals[t]; }) || 0; break; }
+      }
+    } else {
+      flags.push("Could not find a Company Totals / Pay Frequency Totals section for employer taxes — enter them manually.");
+    }
+
+    if (!employees.length && !contractors.length) {
+      flags.push("No employees or contractors were found in this file. If it is a scanned PDF, the text could not be read — enter rows manually.");
+    }
+
     return {
-      settings: { klass: DEFAULT_CLASS, location: "", state: "NV" },
-      employees: [
-        { name: "Bayabo Pagaduan, Maria C", gross: 2080.00, fit: 165.75, socsec: 128.96, medcare: 30.16, net: 1755.13 },
-        { name: "Bernabe, Zorah C",         gross: 5300.00, fit: 988.69, socsec: 328.60, medcare: 76.85, net: 3905.86 },
-        { name: "Arianne Joy De Ocampo",    gross: 1444.00, fit: 0,      socsec: 89.53,  medcare: 20.94, net: 1333.53 }
-      ],
-      contractors: [
-        { name: "David Martinez",   comp: 2501.50 },
-        { name: "Sosa, Marybeth R", comp: 1280.00 },
-        { name: "HC Consultants LLC", comp: 9230.00 },
-        { name: "Rongomas, Laura",  comp: 4875.00 }
-      ],
-      employer: { socsec: 547.09, medcare: 127.95, sui: 42.29, futa: 0, extras: [] }
+      settings: { klass: DEFAULT_CLASS, location: "", state: state },
+      employees: employees, contractors: contractors, employer: employer, flags: flags
     };
   }
 
+  /* ==================================================================
+     JE template — learn the output column layout & CLASS/LOCATION
+     defaults from a user-supplied CSV/rows. Fall back to RightTool.
+     ================================================================== */
+  var STD_COLUMNS = ['ACCOUNT', 'DEBITS', 'CREDITS', 'DESCRIPTION', 'NAME', 'LOCATION', 'CLASS'];
+
+  // rows = array-of-arrays (from parseCSV / a sheet). Returns a template descriptor.
+  function parseTemplate(rows) {
+    var tmpl = { columns: STD_COLUMNS.slice(), trailingEmpty: false, defaults: {}, source: "standard" };
+    if (!rows || !rows.length) return tmpl;
+    // header = first row that contains ACCOUNT (case-insensitive)
+    var hIdx = -1;
+    for (var r = 0; r < rows.length && r < 15; r++) {
+      if (rows[r].some(function (c) { return String(c).trim().toUpperCase() === "ACCOUNT"; })) { hIdx = r; break; }
+    }
+    if (hIdx < 0) return tmpl; // no recognizable header → keep standard
+    var header = rows[hIdx].map(function (c) { return String(c).trim(); });
+    // trailing empty column? (RightTool export ends with an extra "")
+    tmpl.trailingEmpty = header.length > 0 && header[header.length - 1] === "";
+    tmpl.columns = header.filter(function (c) { return c !== ""; });
+    tmpl.source = "uploaded";
+    // learn CLASS / LOCATION defaults from the first data row that has them
+    var up = tmpl.columns.map(function (c) { return c.toUpperCase(); });
+    var ci = up.indexOf("CLASS"), li = up.indexOf("LOCATION");
+    for (var d = hIdx + 1; d < rows.length; d++) {
+      var row = rows[d];
+      if (!row.some(function (c) { return String(c).trim() !== ""; })) continue;
+      if (ci >= 0 && String(row[ci] || "").trim() && tmpl.defaults.klass == null) tmpl.defaults.klass = String(row[ci]).trim();
+      if (li >= 0 && String(row[li] || "").trim() && tmpl.defaults.location == null) tmpl.defaults.location = String(row[li]).trim();
+      if (tmpl.defaults.klass != null) break;
+    }
+    return tmpl;
+  }
+
+  // Map one JE line object to a template column name.
+  function lineValueForColumn(l, colUpper) {
+    switch (colUpper) {
+      case "ACCOUNT": return l.account;
+      case "DEBITS": case "DEBIT": return l.debit != null ? formatMoney(l.debit) : "";
+      case "CREDITS": case "CREDIT": return l.credit != null ? formatMoney(l.credit) : "";
+      case "DESCRIPTION": case "MEMO": case "DESC": return l.description;
+      case "NAME": case "ENTITY": return l.name;
+      case "LOCATION": return l.location || "";
+      case "CLASS": return l.klass;
+      default: return "";
+    }
+  }
+
+  function toCSVWithTemplate(lines, tmpl) {
+    tmpl = tmpl || parseTemplate(null);
+    var cols = tmpl.columns.slice();
+    var headerCells = cols.slice();
+    if (tmpl.trailingEmpty) headerCells.push("");
+    var out = [headerCells.map(csvField).join(',')];
+    lines.forEach(function (l) {
+      var cells = cols.map(function (c) { return lineValueForColumn(l, c.toUpperCase()); });
+      if (tmpl.trailingEmpty) cells.push("");
+      out.push(cells.map(csvField).join(','));
+    });
+    return out.join("\r\n") + "\r\n";
+  }
+
   var api = {
-    DEFAULT_CLASS: DEFAULT_CLASS,
+    DEFAULT_CLASS: DEFAULT_CLASS, STD_COLUMNS: STD_COLUMNS,
     parseMoney: parseMoney, formatMoney: formatMoney, round2: round2,
     buildJournal: buildJournal, computeTotals: computeTotals,
     toCSV: toCSV, toTSV: toTSV, parseCSV: parseCSV, linesFromCSV: linesFromCSV,
     parseEmployeesPaste: parseEmployeesPaste, parseContractorsPaste: parseContractorsPaste,
-    exampleModel: exampleModel
+    parsePaychexText: parsePaychexText, parseTemplate: parseTemplate, toCSVWithTemplate: toCSVWithTemplate
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

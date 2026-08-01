@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Payroll Journal Entry → QBO (RightTool) | GATP</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EJE%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="Build a balanced payroll journal entry in RightTool import format for QuickBooks Online. Runs entirely in your browser." />
+  <meta name="description" content="Upload a Paychex payroll report and your JE template, and generate a balanced RightTool-format journal entry for QuickBooks Online. Runs in your browser." />
   <link rel="stylesheet" href="assets/styles.css" />
   <link rel="stylesheet" href="assets/payroll.css" />
 </head>
@@ -17,31 +17,48 @@
         <div class="logo">GATP</div>
         <div>
           <h1>Payroll Journal Entry → QBO</h1>
-          <p>Enter a pay period's payroll detail → get a balanced RightTool-format JE, ready to paste or import into QuickBooks Online.</p>
+          <p>Upload your Paychex payroll report and the template you want the JE in → the app extracts the data and builds a balanced journal entry.</p>
         </div>
       </div>
-      <div class="privacy">🔒 Everything runs in your browser. No payroll data is uploaded anywhere.</div>
+      <div class="privacy">🔒 Your payroll data stays in your browser — it is never uploaded. (The PDF/Excel reader libraries load from a CDN.)</div>
     </div>
   </header>
 
   <main class="wrap">
-    <!-- Quick-start -->
+    <!-- STEP 1: upload Paychex report -->
     <section class="card">
-      <h2><span class="step-n">1</span> Start</h2>
-      <p class="hint">Fill the tables from the payroll provider's <b>Payroll Details</b> report, or load the worked example to see the exact output.</p>
-      <div class="actions">
-        <button class="btn btn-ghost" id="loadExampleBtn">📋 Load worked example (Trinity 7/21)</button>
-        <label class="btn btn-ghost" style="cursor:pointer;">📥 Import RightTool CSV
-          <input type="file" id="importCsv" accept=".csv,text/csv" hidden />
-        </label>
-        <button class="btn btn-ghost" id="clearAllBtn">🗑️ Clear all</button>
-      </div>
+      <h2><span class="step-n">1</span> Upload the Paychex payroll report</h2>
+      <p class="hint">The provider's <b>Payroll Details</b> report — <b>PDF</b> (recommended), or a <b>CSV/Excel</b> export. The app reads each employee's wages, taxes and net pay, plus the company-total employer taxes.</p>
+      <label class="drop" id="dropPaychex">
+        <div class="ico">🧾</div>
+        <div class="t">Paychex Payroll Details</div>
+        <div class="s">.pdf, .csv, .xls or .xlsx</div>
+        <div class="file" id="paychexName"></div>
+        <input type="file" id="paychexInput" accept=".pdf,.csv,.xls,.xlsx" />
+      </label>
+      <div id="paychexStatus" class="assump hidden"></div>
     </section>
 
-    <!-- Settings -->
+    <!-- STEP 2: upload template -->
     <section class="card">
-      <h2><span class="step-n">2</span> Entry settings</h2>
-      <p class="hint">Applied to every line. CLASS defaults to the standard value; LOCATION is normally blank.</p>
+      <h2><span class="step-n">2</span> Upload the JE template <span class="muted" style="font-weight:400;font-size:12px;">— optional</span></h2>
+      <p class="hint">The file that defines the columns you want the JE in (e.g. your RightTool import sheet with the header
+        <code>ACCOUNT · DEBITS · CREDITS · DESCRIPTION · NAME · LOCATION · CLASS</code>). The app reads its column order and your default
+        <b>Class</b>/<b>Location</b>. If you skip this, the standard RightTool format is used.</p>
+      <label class="drop" id="dropTemplate">
+        <div class="ico">📄</div>
+        <div class="t">JE template</div>
+        <div class="s">.csv, .xls or .xlsx</div>
+        <div class="file" id="templateName"></div>
+        <input type="file" id="templateInput" accept=".csv,.xls,.xlsx" />
+      </label>
+      <div id="templateStatus" class="assump hidden"></div>
+    </section>
+
+    <!-- STEP 3: settings -->
+    <section class="card">
+      <h2><span class="step-n">3</span> Entry settings</h2>
+      <p class="hint">Auto-filled from your files. Applied to every line. CLASS defaults to the standard value; LOCATION is normally blank.</p>
       <div class="grid-params">
         <div class="field">
           <label for="klass">Class</label>
@@ -55,22 +72,22 @@
         </div>
         <div class="field">
           <label for="state">State (for SUI-ER account)</label>
-          <input type="text" id="state" value="NV" maxlength="2" style="text-transform:uppercase" />
-          <div class="sub">e.g. NV → <code>… : NV SUI-ER</code></div>
+          <input type="text" id="state" value="" maxlength="2" placeholder="e.g. NV" style="text-transform:uppercase" />
+          <div class="sub">Detected from the report — e.g. <code>… : NV SUI-ER</code></div>
         </div>
         <div class="field">
           <label for="client">Client / file-name prefix</label>
-          <input type="text" id="client" value="Trinity" />
+          <input type="text" id="client" value="Payroll" />
           <div class="sub">Used in the downloaded file name.</div>
         </div>
       </div>
     </section>
 
-    <!-- W-2 employees -->
+    <!-- STEP 4: W-2 employees -->
     <section class="card">
-      <h2><span class="step-n">3</span> W-2 employees</h2>
-      <p class="hint">Wages debit <code>Payroll Expenses:Payroll wages</code>; each tax credits its payable; net credits <code>Payroll Payable</code>.
-        Leave a tax <b>blank/0</b> and its line is skipped. Each row must self-balance (gross = taxes + net).</p>
+      <h2><span class="step-n">4</span> W-2 employees <span class="muted" style="font-weight:400;font-size:12px;">— review the extracted rows</span></h2>
+      <p class="hint">Confirm each <b>NAME matches your QBO name list</b> (the report's "Last, First" may differ) and the amounts are right.
+        The <b>Check</b> column flags any row where gross ≠ taxes + net.</p>
       <div class="tablewrap">
         <table class="grid" id="empTable">
           <thead><tr>
@@ -87,9 +104,9 @@
       </div>
     </section>
 
-    <!-- 1099 contractors -->
+    <!-- STEP 5: 1099 contractors -->
     <section class="card">
-      <h2><span class="step-n">4</span> 1099 contractors</h2>
+      <h2><span class="step-n">5</span> 1099 contractors</h2>
       <p class="hint">Each debits <code>Payroll Expenses:1099 Compensation</code> and credits <code>Payroll Payable</code>.</p>
       <div class="tablewrap">
         <table class="grid" id="conTable">
@@ -103,10 +120,10 @@
       </div>
     </section>
 
-    <!-- Employer taxes -->
+    <!-- STEP 6: employer taxes -->
     <section class="card">
-      <h2><span class="step-n">5</span> Employer taxes <span class="muted" style="font-weight:400;font-size:12px;">— company totals, entered once</span></h2>
-      <p class="hint">From the report's Company / Pay-Frequency totals. Each entered once (blank NAME). Leave 0 to skip.</p>
+      <h2><span class="step-n">6</span> Employer taxes <span class="muted" style="font-weight:400;font-size:12px;">— company totals, entered once</span></h2>
+      <p class="hint">From the report's Company / Pay-Frequency totals. Entered once (blank NAME). Leave 0 to skip.</p>
       <div class="grid-params">
         <div class="field">
           <label for="erSocsec">FED SOCSEC-ER</label>
@@ -117,7 +134,7 @@
           <input type="text" id="erMedcare" inputmode="decimal" placeholder="0.00" />
         </div>
         <div class="field">
-          <label for="erSui"><span id="suiLabel">NV</span> SUI-ER</label>
+          <label for="erSui"><span id="suiLabel">ST</span> SUI-ER</label>
           <input type="text" id="erSui" inputmode="decimal" placeholder="0.00" />
         </div>
         <div class="field">
@@ -127,34 +144,35 @@
       </div>
     </section>
 
-    <!-- Generate -->
+    <!-- STEP 7: build -->
     <section class="card">
-      <h2><span class="step-n">6</span> Build the journal entry</h2>
+      <h2><span class="step-n">7</span> Build the journal entry</h2>
       <div class="actions">
         <button class="btn btn-primary" id="buildBtn">⚙️ Build &amp; validate JE</button>
-        <span class="muted" id="buildHint" style="font-size:13px;">Uses the values above.</span>
+        <button class="btn btn-ghost" id="clearAllBtn">🗑️ Clear all</button>
+        <span class="muted" id="buildHint" style="font-size:13px;">Uses the reviewed data above.</span>
       </div>
       <div id="flagBox" class="err hidden"></div>
     </section>
 
-    <!-- Results -->
+    <!-- STEP 8: results -->
     <section class="card hidden" id="resultsCard">
-      <h2><span class="step-n">7</span> Review &amp; export</h2>
-      <p class="hint">Confirm it balances and ties to the report, then export.</p>
+      <h2><span class="step-n">8</span> Review &amp; export</h2>
+      <p class="hint">Confirm it balances and ties to the report, then export in your template's format.</p>
       <div class="tiles" id="tiles"></div>
 
       <h3 class="section-title">Journal entry — <span id="jeCount"></span> lines</h3>
       <div class="tablewrap"><table class="data" id="jeTable"></table></div>
 
       <div class="actions" style="margin-top:22px;">
-        <button class="btn btn-ok" id="downloadBtn">⬇️ Download RightTool CSV</button>
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download JE (template format)</button>
         <button class="btn btn-ghost" id="copyBtn">📋 Copy table (TSV)</button>
         <span class="badge" id="dlBadge"></span>
       </div>
     </section>
 
     <div class="footer">
-      GATP Solutions · Payroll JE → QBO (RightTool import) · Runs offline in your browser ·
+      GATP Solutions · Payroll JE → QBO (RightTool import) ·
       Output: <code>&lt;Client&gt;_Payroll_JE_&lt;date&gt;.csv</code>
     </div>
   </main>
@@ -172,6 +190,9 @@
     </div>
   </div>
 
+  <!-- PDF + spreadsheet readers (load in the user's browser; payroll data stays local) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="assets/payroll-core.js"></script>
   <script src="assets/payroll-app.js"></script>
 </body>
