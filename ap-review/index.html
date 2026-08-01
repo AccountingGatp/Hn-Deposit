@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AP Review · Vendor Categorisation & COGS Reconciliation | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='14' font-weight='bold' fill='white' text-anchor='middle'%3EAP%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Phase 1 AP Review — find vendors booked under more than one COA, and reconcile Category/Class consistency across a bills register by account number. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>AP Review — Phase 1</h1>
+          <p>Vendor Categorisation &amp; COGS Reconciliation · drop a QuickBooks export, get a GATP-format workbook.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="tabs">
+      <button class="tab active" data-target="panelVendor"><span class="n">1</span> Vendor Categorisation</button>
+      <button class="tab" data-target="panelCogs"><span class="n">2</span> COGS Reconciliation</button>
+    </div>
+
+    <!-- ================= TOOL 1: VENDOR ================= -->
+    <section class="panel active" id="panelVendor">
+      <section class="card">
+        <h2><span class="step-n">1</span> Upload the Transaction List by Vendor</h2>
+        <p class="hint">Export a <b>Transaction List by Vendor</b> from QuickBooks (this year to date, or the current month plus the last 3 months) as <b>.xlsx</b>, <b>.xls</b> or <b>.csv</b>.</p>
+        <div class="tool-intro">
+          <b>What this does:</b> lists every vendor that has been booked under <b>more than one COA</b> (Chart of Accounts category).
+          <ul>
+            <li>The <b>Split</b> column is treated as the COA. The <b>Account</b> column (source bank/card) is ignored.</li>
+            <li>Rows where Split shows <b>“-Split-”</b> are skipped (the real COA isn’t visible there).</li>
+            <li>Output: Vendor Name, COA’s (one per row), and the Month(s) that vendor+COA appeared — sorted by most-categorised first.</li>
+          </ul>
+        </div>
+        <div class="drops" style="grid-template-columns:1fr; margin-top:16px;">
+          <label class="drop" id="vDrop">
+            <div class="ico">📄</div>
+            <div class="t">Transaction List by Vendor</div>
+            <div class="s">.xlsx, .xls or .csv</div>
+            <div class="file" id="vFileName"></div>
+            <input type="file" id="vInput" accept=".csv,.xls,.xlsx,text/csv" />
+          </label>
+        </div>
+        <div class="actions" style="margin-top:16px;">
+          <button class="btn btn-primary" id="vProcess" disabled>🔎 Analyse vendors</button>
+          <span class="muted" id="vReady" style="font-size:13px;">Upload a file to enable.</span>
+        </div>
+        <div id="vErr" class="err hidden"></div>
+      </section>
+
+      <section class="card hidden" id="vResults">
+        <h2><span class="step-n">✓</span> Vendors booked under more than one COA</h2>
+        <div class="tiles" id="vTiles"></div>
+        <h3 class="section-title">Result — <span id="vCount"></span> vendors</h3>
+        <div class="tablewrap"><table class="data" id="vTable"></table></div>
+        <div class="actions" style="margin-top:20px;">
+          <button class="btn btn-ok" id="vDownload" disabled>⬇️ Download workbook (.xlsx)</button>
+          <span class="badge" id="vDlBadge"></span>
+        </div>
+      </section>
+    </section>
+
+    <!-- ================= TOOL 2: COGS ================= -->
+    <section class="panel" id="panelCogs">
+      <section class="card">
+        <h2><span class="step-n">2</span> Upload the Expenses / Bills register</h2>
+        <p class="hint">Export an <b>Expenses/Bills register</b> (.xlsx, .xls or .csv) with columns like <b>Date, Type, No., Payee, Class, Category, Memo, Total</b>.</p>
+        <div class="tool-intro">
+          <b>What this does:</b> enforces that every bill sharing the same <b>account number</b> carries exactly <b>one Category</b> and <b>one Class</b>.
+          <ul>
+            <li>The account number is read from the <b>Memo</b>: a leading 4+ digit number (leading zeros preserved), otherwise the ship-to name up to “340B”.</li>
+            <li>Bills categorised as <b>“Pharmacy Expense”</b> are excluded before grouping.</li>
+            <li>Every distinct Category/Class is shown with its bill count — the tool never asserts which value is “correct”; any majority is a review suggestion only.</li>
+            <li>Output: a 4-sheet GATP workbook (Summary · Account Reconciliation · Exceptions Detail · No Account #).</li>
+          </ul>
+        </div>
+        <div class="drops" style="grid-template-columns:1fr; margin-top:16px;">
+          <label class="drop" id="cDrop">
+            <div class="ico">🧾</div>
+            <div class="t">Expenses / Bills register</div>
+            <div class="s">.xlsx, .xls or .csv</div>
+            <div class="file" id="cFileName"></div>
+            <input type="file" id="cInput" accept=".csv,.xls,.xlsx,text/csv" />
+          </label>
+        </div>
+        <div class="actions" style="margin-top:16px;">
+          <button class="btn btn-primary" id="cProcess" disabled>⚖️ Reconcile by account</button>
+          <span class="muted" id="cReady" style="font-size:13px;">Upload a file to enable.</span>
+        </div>
+        <div id="cErr" class="err hidden"></div>
+      </section>
+
+      <section class="card hidden" id="cResults">
+        <h2><span class="step-n">✓</span> Category / Class reconciliation</h2>
+        <div class="tiles" id="cTiles"></div>
+        <div class="assump" id="cSummaryLine" style="margin-top:16px;"></div>
+        <div class="note-box hidden" id="cTypo"></div>
+
+        <h3 class="section-title">Account Reconciliation — <span id="cReconCount"></span> accounts <span class="muted" style="font-weight:400;">(mismatches first)</span></h3>
+        <div class="tablewrap"><table class="data" id="cReconTable"></table></div>
+
+        <h3 class="section-title">Exceptions — <span id="cExcCount"></span> bills on flagged accounts <span class="muted" style="font-weight:400;">(minority values highlighted)</span></h3>
+        <div class="tablewrap"><table class="data" id="cExcTable"></table></div>
+
+        <div class="actions" style="margin-top:20px;">
+          <button class="btn btn-ok" id="cDownload" disabled>⬇️ Download 4-sheet workbook (.xlsx)</button>
+          <span class="badge" id="cDlBadge"></span>
+        </div>
+      </section>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · AP Review Phase 1 · All processing runs in your browser ·
+      Vendor Categorisation &amp; COGS Reconciliation
+    </div>
+  </main>
+
+  <!-- Spreadsheet libraries (loaded from CDN; all file processing stays in-browser) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <!-- App logic -->
+  <script src="assets/core-ap.js"></script>
+  <script src="assets/xlsx-ap.js"></script>
+  <script src="assets/app-ap.js"></script>
+</body>
+</html>
