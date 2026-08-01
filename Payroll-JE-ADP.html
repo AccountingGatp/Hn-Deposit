@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Payroll Journal Entry → QBO (RightTool) | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EJE%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Upload an ADP payroll report and your JE template, and generate a balanced RightTool-format journal entry for QuickBooks Online. Runs in your browser." />
+  <style>
+/* styles.css */
+:root {
+  --navy: #1F3864;
+  --navy-2: #2b4a80;
+  --band: #D9E1F2;
+  --band-soft: #eef2fb;
+  --ink: #1c2434;
+  --muted: #5b6577;
+  --line: #d7deea;
+  --ok: #1a7f45;
+  --warn: #c0392b;
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(16,32,64,.08), 0 8px 24px rgba(16,32,64,.06);
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Arial, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 80px; }
+
+/* Header */
+.topbar {
+  background: linear-gradient(120deg, var(--navy) 0%, var(--navy-2) 100%);
+  color: #fff;
+  padding: 26px 0 30px;
+  box-shadow: var(--shadow);
+}
+.topbar .wrap { padding-bottom: 0; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand .logo {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: rgba(255,255,255,.14); display: grid; place-items: center;
+  font-weight: 700; font-size: 18px; letter-spacing: .5px;
+}
+.brand h1 { font-size: 22px; margin: 0; font-weight: 700; }
+.brand p { margin: 2px 0 0; color: #c9d5ee; font-size: 13px; }
+.privacy {
+  margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.12); color: #eaf0fb; font-size: 12.5px;
+  padding: 7px 12px; border-radius: 999px;
+}
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px 22px; margin-top: 22px;
+}
+.card > h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--navy); margin: 0 0 4px; display: flex; align-items: center; gap: 10px;
+}
+.step-n {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none;
+}
+.card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px 34px; }
+
+/* Dropzones */
+.drops { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px){ .drops { grid-template-columns: 1fr; } .grid-params{ grid-template-columns:1fr !important;} }
+.drop {
+  border: 1.5px dashed #b9c4dc; border-radius: 10px; padding: 20px; text-align: center;
+  background: var(--band-soft); cursor: pointer; transition: .15s; position: relative;
+}
+.drop:hover, .drop.dragover { border-color: var(--navy); background: #e6ecf9; }
+.drop .ico { font-size: 26px; }
+.drop .t { font-weight: 700; margin-top: 6px; }
+.drop .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.drop .file { margin-top: 10px; font-size: 13px; color: var(--ok); font-weight: 700; word-break: break-all; }
+.drop input[type=file]{ display: none; }
+
+/* Params */
+.grid-params { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.field input:focus, .field select:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+.field .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* Buttons */
+.btn {
+  appearance: none; border: none; border-radius: 9px; padding: 12px 20px;
+  font-size: 14.5px; font-weight: 700; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 9px; transition: .15s;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-2); }
+.btn-primary:disabled { background: #9aa7c2; cursor: not-allowed; }
+.btn-ghost { background: #eef2fb; color: var(--navy); }
+.btn-ghost:hover { background: #e0e7f7; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-ok:hover { filter: brightness(.94); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
+/* Summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 720px){ .tiles { grid-template-columns: repeat(2,1fr);} }
+.tile { background: var(--band-soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.tile .v { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+.tile.good .v { color: var(--ok); }
+.tile.warnv .v { color: var(--warn); }
+
+.badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; }
+.badge.ok { background:#e3f5ea; color: var(--ok); }
+.badge.bad { background:#fdeaea; color: var(--warn); }
+
+/* Tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.data th {
+  background: var(--navy); color: #fff; text-align: left; padding: 9px 11px; font-weight: 700;
+  white-space: nowrap; position: sticky; top: 0;
+}
+table.data td { padding: 7px 11px; border-bottom: 1px solid #eaeef6; vertical-align: top; }
+table.data tbody tr:nth-child(even) td, table.data tbody tr:nth-child(even) td { background: #f7f9fd; }
+table.data td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data tr.needs td { background: #fff7ed !important; }
+table.data select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px; max-width: 240px; }
+table.data select.unset { border-color: var(--warn); background: #fff3f3; }
+.reason { color: var(--muted); font-size: 12.5px; max-width: 520px; }
+
+.section-title { font-size: 14px; font-weight: 800; color: var(--navy); margin: 22px 0 0; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.err { background:#fdeaea; color: var(--warn); border:1px solid #f3c2c2; padding:10px 14px; border-radius:8px; margin-top:14px; font-size:13.5px;}
+.assump { background: var(--band-soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-top:14px; font-size:13px; }
+.assump ul { margin:6px 0 0; padding-left: 20px; }
+.footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
+.footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+
+/* payroll.css */
+/* Payroll JE tool — additions on top of the shared GATP styles.css */
+
+.backlink {
+  display: inline-block; color: #c9d5ee; text-decoration: none; font-size: 12.5px;
+  margin-bottom: 12px;
+}
+.backlink:hover { color: #fff; text-decoration: underline; }
+
+/* Editable grids */
+table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.grid th {
+  background: var(--navy); color: #fff; text-align: left; padding: 8px 10px; font-weight: 700;
+  white-space: nowrap; font-size: 12px; text-transform: uppercase; letter-spacing: .3px;
+}
+table.grid th.n { text-align: right; }
+table.grid td { padding: 4px 6px; border-bottom: 1px solid #eef1f7; }
+table.grid td.n { text-align: right; }
+table.grid input {
+  width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px;
+  font-size: 13px; font-family: inherit; background: #fff; color: var(--ink);
+}
+table.grid input.cell-num { text-align: right; font-variant-numeric: tabular-nums; max-width: 130px; }
+table.grid input:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+
+.check-cell { font-weight: 700; font-size: 12.5px; white-space: nowrap; min-width: 64px; }
+.check-cell.ok { color: var(--ok); }
+.check-cell.bad { color: var(--warn); }
+
+.rowdel {
+  border: none; background: #f0f0f4; color: #8a94a8; width: 26px; height: 26px; border-radius: 6px;
+  cursor: pointer; font-size: 13px; line-height: 1;
+}
+.rowdel:hover { background: #fdeaea; color: var(--warn); }
+
+/* JE result table grouping + totals */
+table.data tr.grpstart td { border-top: 2px solid #cdd8ee; }
+table.data tr.totalrow td { background: var(--band) !important; font-weight: 800; color: var(--navy); border-top: 2px solid var(--navy); }
+
+/* Flags box (review, non-fatal) */
+.flags {
+  background: #fff7ed; border: 1px solid #f3d9b5; color: #92500c; border-radius: 8px;
+  padding: 12px 16px; margin-top: 14px; font-size: 13px;
+}
+.flags ul { margin: 6px 0 0; padding-left: 20px; }
+.flags li { margin: 2px 0; }
+
+/* Paste modal */
+.modal {
+  position: fixed; inset: 0; background: rgba(16,32,64,.45); display: grid; place-items: center;
+  z-index: 50; padding: 20px;
+}
+.modal-box {
+  background: #fff; border-radius: 14px; box-shadow: var(--shadow); padding: 22px; width: min(620px, 100%);
+}
+.modal-box h3 { margin: 0 0 6px; color: var(--navy); font-size: 16px; }
+.modal-box textarea {
+  width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; resize: vertical;
+}
+
+/* Upload status notes */
+.assump.good-note { background: #e8f6ee; border-color: #b8e0c8; color: #1a7f45; }
+.assump.bad-note { background: #fff7ed; border-color: #f3d9b5; color: #92500c; }
+.assump ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* Tool hub landing */
+.hub { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 24px; }
+@media (max-width: 720px){ .hub { grid-template-columns: 1fr; } }
+.hub a.tool {
+  display: block; text-decoration: none; color: inherit; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 22px; transition: .15s;
+}
+.hub a.tool:hover { transform: translateY(-2px); border-color: var(--navy); }
+.hub .tool .ico { font-size: 28px; }
+.hub .tool h3 { margin: 10px 0 4px; color: var(--navy); font-size: 17px; }
+.hub .tool p { margin: 0; color: var(--muted); font-size: 13px; }
+.hub .tool .go { margin-top: 12px; color: var(--navy); font-weight: 700; font-size: 13px; }
+
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Payroll Journal Entry → QBO</h1>
+          <p>Upload your ADP payroll report and the template you want the JE in → the app extracts the data and builds a balanced journal entry. Runs from your computer — just open this file in a browser.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Your payroll data stays in your browser — it is never uploaded. (The PDF/Excel reader libraries load from a CDN.)</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: upload ADP report -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload the ADP payroll report</h2>
+      <p class="hint">The provider's <b>Payroll Details</b> report — <b>PDF</b> (recommended), or a <b>CSV/Excel</b> export. The app reads each employee's wages, taxes and net pay, plus the company-total employer taxes.</p>
+      <label class="drop" id="dropADP">
+        <div class="ico">🧾</div>
+        <div class="t">ADP Payroll Details</div>
+        <div class="s">.pdf, .csv, .xls or .xlsx</div>
+        <div class="file" id="adpName"></div>
+        <input type="file" id="adpInput" accept=".pdf,.csv,.xls,.xlsx" />
+      </label>
+      <div id="adpStatus" class="assump hidden"></div>
+    </section>
+
+    <!-- STEP 2: upload template -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Upload the JE template <span class="muted" style="font-weight:400;font-size:12px;">— optional</span></h2>
+      <p class="hint">The file that defines the columns you want the JE in (e.g. your RightTool import sheet with the header
+        <code>ACCOUNT · DEBITS · CREDITS · DESCRIPTION · NAME · LOCATION · CLASS</code>). The app reads its column order and your default
+        <b>Class</b>/<b>Location</b>. If you skip this, the standard RightTool format is used.</p>
+      <label class="drop" id="dropTemplate">
+        <div class="ico">📄</div>
+        <div class="t">JE template</div>
+        <div class="s">.csv, .xls or .xlsx</div>
+        <div class="file" id="templateName"></div>
+        <input type="file" id="templateInput" accept=".csv,.xls,.xlsx" />
+      </label>
+      <div id="templateStatus" class="assump hidden"></div>
+    </section>
+
+    <!-- STEP 3: settings -->
+    <section class="card">
+      <h2><span class="step-n">3</span> Entry settings</h2>
+      <p class="hint">Auto-filled from your files. Applied to every line. CLASS defaults to the standard value; LOCATION is normally blank.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="klass">Class</label>
+          <input type="text" id="klass" value="Consolidated:Non 340B" />
+          <div class="sub">Same on every line unless told otherwise.</div>
+        </div>
+        <div class="field">
+          <label for="location">Location</label>
+          <input type="text" id="location" placeholder="(blank)" />
+          <div class="sub">Usually left blank.</div>
+        </div>
+        <div class="field">
+          <label for="state">State (for SUI-ER account)</label>
+          <input type="text" id="state" value="" maxlength="2" placeholder="e.g. NV" style="text-transform:uppercase" />
+          <div class="sub">Detected from the report — e.g. <code>… : NV SUI-ER</code></div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file-name prefix</label>
+          <input type="text" id="client" value="Payroll" />
+          <div class="sub">Used in the downloaded file name.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: W-2 employees -->
+    <section class="card">
+      <h2><span class="step-n">4</span> W-2 employees <span class="muted" style="font-weight:400;font-size:12px;">— review the extracted rows</span></h2>
+      <p class="hint">Confirm each <b>NAME matches your QBO name list</b> (the report's "Last, First" may differ) and the amounts are right.
+        The <b>Check</b> column flags any row where gross ≠ taxes + net.</p>
+      <div class="tablewrap">
+        <table class="grid" id="empTable">
+          <thead><tr>
+            <th>NAME (as in QBO)</th><th class="n">Gross (Regular)</th><th class="n">FED FIT</th>
+            <th class="n">FED SOCSEC</th><th class="n">FED MEDCARE</th><th class="n">Net Pay</th>
+            <th class="n">Check</th><th></th>
+          </tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-ghost" id="addEmpBtn">＋ Add employee</button>
+        <button class="btn btn-ghost" id="pasteEmpBtn">📋 Paste rows…</button>
+      </div>
+    </section>
+
+    <!-- STEP 5: 1099 contractors -->
+    <section class="card">
+      <h2><span class="step-n">5</span> 1099 contractors</h2>
+      <p class="hint">Each debits <code>Payroll Expenses:1099 Compensation</code> and credits <code>Payroll Payable</code>.</p>
+      <div class="tablewrap">
+        <table class="grid" id="conTable">
+          <thead><tr><th>NAME (as in QBO)</th><th class="n">1099 Compensation</th><th></th></tr></thead>
+          <tbody id="conBody"></tbody>
+        </table>
+      </div>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-ghost" id="addConBtn">＋ Add contractor</button>
+        <button class="btn btn-ghost" id="pasteConBtn">📋 Paste rows…</button>
+      </div>
+    </section>
+
+    <!-- STEP 6: employer taxes -->
+    <section class="card">
+      <h2><span class="step-n">6</span> Employer taxes <span class="muted" style="font-weight:400;font-size:12px;">— company totals, entered once</span></h2>
+      <p class="hint">From the report's Company / Pay-Frequency totals. Entered once (blank NAME). Leave 0 to skip.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="erSocsec">FED SOCSEC-ER</label>
+          <input type="text" id="erSocsec" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erMedcare">FED MEDCARE-ER</label>
+          <input type="text" id="erMedcare" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erSui"><span id="suiLabel">ST</span> SUI-ER</label>
+          <input type="text" id="erSui" inputmode="decimal" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label for="erFuta">FED FUTA-ER <span class="muted">(if present)</span></label>
+          <input type="text" id="erFuta" inputmode="decimal" placeholder="0.00" />
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 7: build -->
+    <section class="card">
+      <h2><span class="step-n">7</span> Build the journal entry</h2>
+      <div class="actions">
+        <button class="btn btn-primary" id="buildBtn">⚙️ Build &amp; validate JE</button>
+        <button class="btn btn-ghost" id="clearAllBtn">🗑️ Clear all</button>
+        <span class="muted" id="buildHint" style="font-size:13px;">Uses the reviewed data above.</span>
+      </div>
+      <div id="flagBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 8: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">8</span> Review &amp; export</h2>
+      <p class="hint">Confirm it balances and ties to the report, then export in your template's format.</p>
+      <div class="tiles" id="tiles"></div>
+
+      <h3 class="section-title">Journal entry — <span id="jeCount"></span> lines</h3>
+      <div class="tablewrap"><table class="data" id="jeTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download JE (template format)</button>
+        <button class="btn btn-ghost" id="copyBtn">📋 Copy table (TSV)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Payroll JE → QBO (RightTool import) ·
+      Output: <code>&lt;Client&gt;_Payroll_JE_&lt;date&gt;.csv</code>
+    </div>
+  </main>
+
+  <!-- Paste modal -->
+  <div class="modal hidden" id="pasteModal">
+    <div class="modal-box">
+      <h3 id="pasteTitle">Paste rows</h3>
+      <p class="hint" id="pasteHelp"></p>
+      <textarea id="pasteArea" rows="8" placeholder="Paste tab / comma / space separated rows…"></textarea>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn btn-primary" id="pasteApply">Add rows</button>
+        <button class="btn btn-ghost" id="pasteCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF + spreadsheet readers (load in the user's browser; payroll data stays local) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+/* =====================================================================
+   Payroll Journal Entry → QBO (RightTool import) — core logic
+   DOM-free, unit-testable. Implements the GATP Payroll JE SOP exactly.
+
+   Output columns (RightTool import order):
+     ACCOUNT | DEBITS | CREDITS | DESCRIPTION | NAME | LOCATION | CLASS
+   ===================================================================== */
+(function (root) {
+  "use strict";
+
+  var DEFAULT_CLASS = "Consolidated:Non 340B";
+
+  /* ---- money helpers -------------------------------------------------- */
+
+  // Parse "$2,080.00", "2080", "(50.00)", "" → Number (0 for blank/invalid)
+  function parseMoney(v) {
+    if (v == null) return 0;
+    if (typeof v === "number") return isFinite(v) ? v : 0;
+    var s = String(v).trim();
+    if (!s) return 0;
+    var neg = /^\(.*\)$/.test(s);
+    s = s.replace(/[()]/g, "").replace(/[$,\s]/g, "");
+    if (s === "" || s === "-") return 0;
+    var n = parseFloat(s);
+    if (!isFinite(n)) return 0;
+    return neg ? -n : n;
+  }
+
+  // Number → "$2,080.00" (RightTool amount format). Blank string for null.
+  function formatMoney(n) {
+    if (n == null || n === "" ) return "";
+    var num = typeof n === "number" ? n : parseMoney(n);
+    var neg = num < 0;
+    num = Math.abs(num);
+    var s = num.toFixed(2);
+    var parts = s.split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-$" : "$") + parts[0] + "." + parts[1];
+  }
+
+  function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+
+  /* ---- employer-tax account map (exact per SOP §4) -------------------- */
+  // NOTE the deliberate asymmetry from the worked reference:
+  //   SOCSEC / MEDCARE employer EXPENSE accounts have NO "-ER" suffix,
+  //   the SUI employer EXPENSE account DOES ("<ST> SUI-ER").
+  function employerTaxAccounts(key, state) {
+    var st = (state || "").trim().toUpperCase();
+    switch (key) {
+      case "socsec":
+        return { expense: "Payroll Expenses:Payroll Taxes:FED SOCSEC",
+                 payable: "Payroll Payable:FED SOCSEC-ER", desc: "FED SOCSEC-ER" };
+      case "medcare":
+        return { expense: "Payroll Expenses:Payroll Taxes:FED MEDCARE",
+                 payable: "Payroll Payable:FED MEDCARE-ER", desc: "FED MEDCARE-ER" };
+      case "sui":
+        return { expense: "Payroll Expenses:Payroll Taxes:" + st + " SUI-ER",
+                 payable: "Payroll Payable:" + st + " SUI-ER", desc: st + " SUI-ER" };
+      case "futa":
+        return { expense: "Payroll Expenses:Payroll Taxes:FED FUTA",
+                 payable: "Payroll Payable:FED FUTA-ER", desc: "FED FUTA-ER" };
+      default:
+        return null;
+    }
+  }
+
+  /* ---- line factory --------------------------------------------------- */
+  function line(account, debit, credit, description, name, opts) {
+    return {
+      account: account,
+      debit: debit == null ? null : round2(debit),
+      credit: credit == null ? null : round2(credit),
+      description: description || "",
+      name: name || "",
+      location: (opts && opts.location) || "",
+      klass: (opts && opts.klass != null) ? opts.klass : DEFAULT_CLASS,
+      _group: opts && opts._group
+    };
+  }
+
+  /* ---- main builder --------------------------------------------------- */
+  /*
+    model = {
+      settings: { klass, location, state },
+      employees:   [ { name, gross, fit, socsec, medcare, net,
+                        extras:[{account,description,amount}] } ],
+      contractors: [ { name, comp } ],
+      employer:    { socsec, medcare, sui, futa, extras:[{expense,payable,description,amount}] }
+    }
+    Returns { lines, totals, flags }
+  */
+  function buildJournal(model) {
+    model = model || {};
+    var settings = model.settings || {};
+    var klass = settings.klass != null && settings.klass !== "" ? settings.klass : DEFAULT_CLASS;
+    var location = settings.location || "";
+    var state = settings.state || "";
+    var opts = { klass: klass, location: location };
+
+    var lines = [];
+    var flags = [];
+
+    /* ---- W-2 employees ---- */
+    (model.employees || []).forEach(function (e, idx) {
+      var name = (e.name || "").trim();
+      var gross = parseMoney(e.gross);
+      var fit = parseMoney(e.fit);
+      var socsec = parseMoney(e.socsec);
+      var medcare = parseMoney(e.medcare);
+      var net = parseMoney(e.net);
+      var extras = (e.extras || []).map(function (x) {
+        return { account: (x.account || "").trim(), description: (x.description || "").trim(), amount: parseMoney(x.amount) };
+      }).filter(function (x) { return x.amount !== 0 && x.account; });
+
+      if (!name) flags.push("Employee row " + (idx + 1) + " has no NAME.");
+      if (gross <= 0) flags.push("Employee \"" + (name || "row " + (idx + 1)) + "\" has no gross wages.");
+
+      var g = Object.assign({}, opts, { _group: "emp:" + idx });
+      lines.push(line("Payroll Expenses:Payroll wages", gross, null, "Regular", name, g));
+      if (fit > 0) lines.push(line("Payroll Payable:FED FIT", null, fit, "FED FIT", name, g));
+      if (socsec > 0) lines.push(line("Payroll Payable:FED SOCSEC", null, socsec, "FED SOCSEC", name, g));
+      if (medcare > 0) lines.push(line("Payroll Payable:FED MEDCARE", null, medcare, "FED MEDCARE", name, g));
+      extras.forEach(function (x) {
+        lines.push(line(x.account, null, x.amount, x.description || x.account, name, g));
+      });
+      lines.push(line("Payroll Payable", null, net, "Payable", name, g));
+
+      // per-employee self-balance: gross = withheld + net
+      var withheld = fit + socsec + medcare + extras.reduce(function (a, x) { return a + x.amount; }, 0);
+      var diff = round2(gross - (withheld + net));
+      if (Math.abs(diff) >= 0.005) {
+        flags.push("Employee \"" + (name || "row " + (idx + 1)) + "\" does not self-balance: gross " +
+          formatMoney(gross) + " vs withheld+net " + formatMoney(withheld + net) +
+          " (off by " + formatMoney(diff) + ").");
+      }
+    });
+
+    /* ---- 1099 contractors ---- */
+    (model.contractors || []).forEach(function (c, idx) {
+      var name = (c.name || "").trim();
+      var comp = parseMoney(c.comp);
+      if (!name) flags.push("Contractor row " + (idx + 1) + " has no NAME.");
+      if (comp <= 0) flags.push("Contractor \"" + (name || "row " + (idx + 1)) + "\" has no compensation.");
+      var g = Object.assign({}, opts, { _group: "con:" + idx });
+      lines.push(line("Payroll Expenses:1099 Compensation", comp, null, "1099 Compensation", name, g));
+      lines.push(line("Payroll Payable", null, comp, "Payable", name, g));
+    });
+
+    /* ---- employer taxes (company level, entered once, NAME blank) ---- */
+    var emp = model.employer || {};
+    var er = Object.assign({}, opts, { _group: "er" });
+    function pushEmployer(key, amount) {
+      amount = parseMoney(amount);
+      if (amount <= 0) return;
+      var acc = employerTaxAccounts(key, state);
+      if (key === "sui" && !state) {
+        flags.push("State SUI-ER has an amount but no state code — account will read \" SUI-ER\". Set the state.");
+      }
+      lines.push(line(acc.expense, amount, null, acc.desc, "", er));
+      lines.push(line(acc.payable, null, amount, acc.desc, "", er));
+    }
+    pushEmployer("socsec", emp.socsec);
+    pushEmployer("medcare", emp.medcare);
+    pushEmployer("sui", emp.sui);
+    pushEmployer("futa", emp.futa);
+    (emp.extras || []).forEach(function (x) {
+      var amount = parseMoney(x.amount);
+      var expense = (x.expense || "").trim();
+      var payable = (x.payable || "").trim();
+      var desc = (x.description || "").trim();
+      if (amount <= 0) return;
+      if (!expense || !payable) { flags.push("Custom employer tax \"" + (desc || "?") + "\" needs both expense and payable accounts."); return; }
+      lines.push(line(expense, amount, null, desc, "", er));
+      lines.push(line(payable, null, amount, desc, "", er));
+    });
+
+    var totals = computeTotals(lines);
+    if (!totals.balanced) {
+      flags.push("Journal does not balance: debits " + formatMoney(totals.debits) +
+        " vs credits " + formatMoney(totals.credits) + " (off by " + formatMoney(totals.diff) + ").");
+    }
+
+    return { lines: lines, totals: totals, flags: flags };
+  }
+
+  function computeTotals(lines) {
+    var debits = 0, credits = 0, payable = 0;
+    lines.forEach(function (l) {
+      if (l.debit) debits += l.debit;
+      if (l.credit) credits += l.credit;
+      if (l.credit && /^Payroll Payable\b/.test(l.account)) payable += l.credit;
+    });
+    debits = round2(debits); credits = round2(credits); payable = round2(payable);
+    var diff = round2(debits - credits);
+    return { debits: debits, credits: credits, payable: payable, diff: diff,
+             balanced: Math.abs(diff) < 0.005, count: lines.length };
+  }
+
+  /* ---- CSV export (RightTool format) --------------------------------- */
+  function csvField(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+
+  function toCSV(lines) {
+    var out = [];
+    // header — mirrors the RightTool export exactly, incl. trailing empty column
+    out.push(['ACCOUNT','DEBITS','CREDITS','DESCRIPTION','NAME','LOCATION','CLASS',''].map(csvField).join(','));
+    lines.forEach(function (l) {
+      out.push([
+        l.account,
+        l.debit != null ? formatMoney(l.debit) : "",
+        l.credit != null ? formatMoney(l.credit) : "",
+        l.description,
+        l.name,
+        l.location || "",
+        l.klass,
+        ""
+      ].map(csvField).join(','));
+    });
+    return out.join("\r\n") + "\r\n";
+  }
+
+  // Tab-separated (for paste into a grid / RightTool bulk box) — no header option
+  function toTSV(lines, withHeader) {
+    var out = [];
+    if (withHeader) out.push(['ACCOUNT','DEBITS','CREDITS','DESCRIPTION','NAME','LOCATION','CLASS'].join("\t"));
+    lines.forEach(function (l) {
+      out.push([
+        l.account,
+        l.debit != null ? formatMoney(l.debit) : "",
+        l.credit != null ? formatMoney(l.credit) : "",
+        l.description, l.name, l.location || "", l.klass
+      ].join("\t"));
+    });
+    return out.join("\n");
+  }
+
+  /* ---- CSV import (read an existing RightTool export back) ------------ */
+  function parseCSV(text) {
+    var rows = [], row = [], field = "", i = 0, inQ = false, c;
+    text = String(text).replace(/^﻿/, "");
+    while (i < text.length) {
+      c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"') { inQ = true; i++; continue; }
+      if (c === ',') { row.push(field); field = ""; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
+      field += c; i++;
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ""; }); });
+  }
+
+  // Turn a RightTool-format CSV back into { lines } for review / re-validation.
+  function linesFromCSV(text) {
+    var rows = parseCSV(text);
+    if (!rows.length) return [];
+    var header = rows[0].map(function (h) { return String(h).trim().toUpperCase(); });
+    var idx = {
+      account: header.indexOf("ACCOUNT"), debit: header.indexOf("DEBITS"), credit: header.indexOf("CREDITS"),
+      description: header.indexOf("DESCRIPTION"), name: header.indexOf("NAME"),
+      location: header.indexOf("LOCATION"), klass: header.indexOf("CLASS")
+    };
+    var start = idx.account >= 0 ? 1 : 0;
+    if (idx.account < 0) { idx = { account: 0, debit: 1, credit: 2, description: 3, name: 4, location: 5, klass: 6 }; }
+    var out = [];
+    for (var r = start; r < rows.length; r++) {
+      var row = rows[r];
+      var acc = (row[idx.account] || "").trim();
+      if (!acc) continue;
+      var d = parseMoney(row[idx.debit]);
+      var cr = parseMoney(row[idx.credit]);
+      out.push(line(acc, d ? d : null, cr ? cr : null,
+        (row[idx.description] || "").trim(), (row[idx.name] || "").trim(),
+        { location: (row[idx.location] || "").trim(), klass: (row[idx.klass] || "").trim() || DEFAULT_CLASS }));
+    }
+    return out;
+  }
+
+  /* ---- bulk paste parsing (spreadsheet rows) ------------------------- */
+  // A cell is "money" if it holds only digits/$/(),.- and at least one digit.
+  function isMoneyCell(c) { return /\d/.test(c) && /^[\s$()\-\d,.]+$/.test(c); }
+
+  // Collapse thousand-separator commas ("2,501" -> "2501") so a remaining
+  // comma can be treated as a field delimiter.
+  function collapseGroups(ln) {
+    var prev;
+    do { prev = ln; ln = ln.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2"); } while (ln !== prev);
+    return ln;
+  }
+
+  // Split a pasted block into rows of cells (tab first — safest — else comma, else 2+ spaces).
+  function splitPasted(text) {
+    return String(text).split(/\r?\n/).map(function (ln) { return ln.trim(); })
+      .filter(Boolean).map(function (ln) {
+        if (ln.indexOf("\t") >= 0) return ln.split("\t").map(function (c) { return c.trim(); });
+        var g = collapseGroups(ln);
+        if (g.indexOf(",") >= 0) return g.split(",").map(function (c) { return c.trim(); });
+        return g.split(/\s{2,}/).map(function (c) { return c.trim(); });
+      });
+  }
+
+  // Split each row's cells into { name, nums } — names carry no digits in payroll.
+  function nameAndNums(cells) {
+    var nums = [], parts = [];
+    cells.forEach(function (c) { if (isMoneyCell(c)) nums.push(parseMoney(c)); else if (c) parts.push(c); });
+    return { name: parts.join(" ").replace(/\s+,/g, ",").trim(), nums: nums };
+  }
+
+  // Employees: Name, Gross, [FIT], [SOCSEC], [MEDCARE], Net
+  function parseEmployeesPaste(text) {
+    return splitPasted(text).map(function (cells) {
+      var r = nameAndNums(cells), nums = r.nums;
+      var gross = nums.length ? nums[0] : 0;
+      var net = nums.length > 1 ? nums[nums.length - 1] : 0;
+      var mid = nums.slice(1, -1);
+      return { name: r.name, gross: gross, fit: mid[0] || 0, socsec: mid[1] || 0, medcare: mid[2] || 0, net: net };
+    }).filter(function (e) { return e.name; });
+  }
+
+  // Contractors: Name, Comp
+  function parseContractorsPaste(text) {
+    return splitPasted(text).map(function (cells) {
+      var r = nameAndNums(cells);
+      return { name: r.name, comp: r.nums.length ? r.nums[r.nums.length - 1] : 0 };
+    }).filter(function (c) { return c.name; });
+  }
+
+  /* ==================================================================
+     ADP "Payroll Details" report parser
+     Reads the text extracted from a ADP Payroll Details PDF (or a
+     pasted copy of it) and returns a model {settings, employees,
+     contractors, employer}. Best-effort: always review in the grid.
+     ================================================================== */
+  function isNumberLine(s) {
+    // 2,080.00  |  26.0000  |  $1,755.13  |  (50.00) — not dates/SSNs
+    return /^\(?\$?-?[\d,]+\.\d{2,4}\)?$/.test(String(s).trim());
+  }
+
+  function parseADPText(text) {
+    var raw = String(text).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length; });
+
+    // Stitch the "FED" / "MEDCARE" label that the PDF splits across two lines.
+    var lines = [];
+    for (var k = 0; k < raw.length; k++) {
+      if (raw[k] === "FED" && raw[k + 1] && /^MEDCARE/.test(raw[k + 1])) { lines.push("FED " + raw[k + 1]); k++; }
+      else lines.push(raw[k]);
+    }
+
+    var employees = [], contractors = [];
+    var employer = { socsec: 0, medcare: 0, sui: 0, futa: 0, extras: [] };
+    var state = "";
+    var flags = [];
+
+    function firstNumberAfter(arr, labelTest, opts) {
+      opts = opts || {};
+      for (var i = 0; i < arr.length; i++) {
+        if (labelTest(arr[i])) {
+          var skip = opts.skip || 0;
+          for (var j = i + 1; j < arr.length; j++) {
+            if (isNumberLine(arr[j])) { if (skip-- > 0) continue; return parseMoney(arr[j]); }
+          }
+        }
+      }
+      return null;
+    }
+    function lastDollarAmount(arr) {
+      for (var i = arr.length - 1; i >= 0; i--) {
+        if (/^\$[\d,]+\.\d{2}$/.test(arr[i])) return parseMoney(arr[i]);
+      }
+      return null;
+    }
+
+    // Split into "Employee:" blocks (stop each at the next Employee/totals marker).
+    var stops = /^(Employee:|Pay Frequency Totals|Company Totals|Total Employees)/;
+    var blocks = [];
+    for (var i = 0; i < lines.length; i++) {
+      if (/^Employee:/.test(lines[i])) {
+        var name = lines[i].replace(/^Employee:\s*/, "").trim();
+        var body = [];
+        for (var j = i + 1; j < lines.length && !stops.test(lines[j]); j++) body.push(lines[j]);
+        blocks.push({ name: name, body: body });
+      }
+    }
+
+    blocks.forEach(function (b) {
+      var body = b.body;
+      var joined = body.join(" ");
+      var is1099 = /1099/.test(joined) && /Compensation/.test(joined) && !/\bRegular\b/.test(joined);
+      var net = lastDollarAmount(body);
+      if (is1099) {
+        var comp = net;
+        if (comp == null) comp = firstNumberAfter(body, function (s) { return /Compensation/.test(s); }, { skip: 1 });
+        contractors.push({ name: b.name, comp: comp || 0 });
+      } else {
+        var fit = firstNumberAfter(body, function (s) { return s === "FED FIT"; }) || 0;
+        var socsec = firstNumberAfter(body, function (s) { return s === "FED SOCSEC"; }) || 0;
+        var medcare = firstNumberAfter(body, function (s) { return s === "FED MEDCARE"; }) || 0;
+        // gross = 3rd number after the "Regular" (Hours, Rate, Amount)
+        var gross = firstNumberAfter(body, function (s) { return s === "Regular"; }, { skip: 2 });
+        if (gross == null) gross = round2(fit + socsec + medcare + (net || 0));
+        employees.push({ name: b.name, gross: gross, fit: fit, socsec: socsec, medcare: medcare, net: net || 0 });
+      }
+    });
+
+    // Employer taxes — prefer "Company Totals", else "Pay Frequency Totals".
+    function totalsSlice(marker) {
+      var start = -1;
+      for (var i = 0; i < lines.length; i++) { if (lines[i].indexOf(marker) === 0) { start = i; break; } }
+      if (start < 0) return null;
+      var out = [];
+      for (var j = start + 1; j < lines.length && !/^Total Employees/.test(lines[j]); j++) out.push(lines[j]);
+      return out;
+    }
+    var totals = totalsSlice("Company Totals") || totalsSlice("Pay Frequency Totals");
+    if (totals) {
+      employer.socsec = firstNumberAfter(totals, function (s) { return s === "FED SOCSEC-ER"; }) || 0;
+      employer.medcare = firstNumberAfter(totals, function (s) { return s === "FED MEDCARE-ER"; }) || 0;
+      var futa = firstNumberAfter(totals, function (s) { return /^FED FUTA-ER$/.test(s); });
+      employer.futa = futa || 0;
+      for (var t = 0; t < totals.length; t++) {
+        var m = /^([A-Z]{2}) SUI-ER$/.exec(totals[t]);
+        if (m) { state = m[1]; employer.sui = firstNumberAfter(totals.slice(t), function (s) { return s === totals[t]; }) || 0; break; }
+      }
+    } else {
+      flags.push("Could not find a Company Totals / Pay Frequency Totals section for employer taxes — enter them manually.");
+    }
+
+    if (!employees.length && !contractors.length) {
+      flags.push("No employees or contractors were found in this file. If it is a scanned PDF, the text could not be read — enter rows manually.");
+    }
+
+    return {
+      settings: { klass: DEFAULT_CLASS, location: "", state: state },
+      employees: employees, contractors: contractors, employer: employer, flags: flags
+    };
+  }
+
+  /* ==================================================================
+     JE template — learn the output column layout & CLASS/LOCATION
+     defaults from a user-supplied CSV/rows. Fall back to RightTool.
+     ================================================================== */
+  var STD_COLUMNS = ['ACCOUNT', 'DEBITS', 'CREDITS', 'DESCRIPTION', 'NAME', 'LOCATION', 'CLASS'];
+
+  // rows = array-of-arrays (from parseCSV / a sheet). Returns a template descriptor.
+  function parseTemplate(rows) {
+    var tmpl = { columns: STD_COLUMNS.slice(), trailingEmpty: false, defaults: {}, source: "standard" };
+    if (!rows || !rows.length) return tmpl;
+    // header = first row that contains ACCOUNT (case-insensitive)
+    var hIdx = -1;
+    for (var r = 0; r < rows.length && r < 15; r++) {
+      if (rows[r].some(function (c) { return String(c).trim().toUpperCase() === "ACCOUNT"; })) { hIdx = r; break; }
+    }
+    if (hIdx < 0) return tmpl; // no recognizable header → keep standard
+    var header = rows[hIdx].map(function (c) { return String(c).trim(); });
+    // trailing empty column? (RightTool export ends with an extra "")
+    tmpl.trailingEmpty = header.length > 0 && header[header.length - 1] === "";
+    tmpl.columns = header.filter(function (c) { return c !== ""; });
+    tmpl.source = "uploaded";
+    // learn CLASS / LOCATION defaults from the first data row that has them
+    var up = tmpl.columns.map(function (c) { return c.toUpperCase(); });
+    var ci = up.indexOf("CLASS"), li = up.indexOf("LOCATION");
+    for (var d = hIdx + 1; d < rows.length; d++) {
+      var row = rows[d];
+      if (!row.some(function (c) { return String(c).trim() !== ""; })) continue;
+      if (ci >= 0 && String(row[ci] || "").trim() && tmpl.defaults.klass == null) tmpl.defaults.klass = String(row[ci]).trim();
+      if (li >= 0 && String(row[li] || "").trim() && tmpl.defaults.location == null) tmpl.defaults.location = String(row[li]).trim();
+      if (tmpl.defaults.klass != null) break;
+    }
+    return tmpl;
+  }
+
+  // Map one JE line object to a template column name.
+  function lineValueForColumn(l, colUpper) {
+    switch (colUpper) {
+      case "ACCOUNT": return l.account;
+      case "DEBITS": case "DEBIT": return l.debit != null ? formatMoney(l.debit) : "";
+      case "CREDITS": case "CREDIT": return l.credit != null ? formatMoney(l.credit) : "";
+      case "DESCRIPTION": case "MEMO": case "DESC": return l.description;
+      case "NAME": case "ENTITY": return l.name;
+      case "LOCATION": return l.location || "";
+      case "CLASS": return l.klass;
+      default: return "";
+    }
+  }
+
+  function toCSVWithTemplate(lines, tmpl) {
+    tmpl = tmpl || parseTemplate(null);
+    var cols = tmpl.columns.slice();
+    var headerCells = cols.slice();
+    if (tmpl.trailingEmpty) headerCells.push("");
+    var out = [headerCells.map(csvField).join(',')];
+    lines.forEach(function (l) {
+      var cells = cols.map(function (c) { return lineValueForColumn(l, c.toUpperCase()); });
+      if (tmpl.trailingEmpty) cells.push("");
+      out.push(cells.map(csvField).join(','));
+    });
+    return out.join("\r\n") + "\r\n";
+  }
+
+  var api = {
+    DEFAULT_CLASS: DEFAULT_CLASS, STD_COLUMNS: STD_COLUMNS,
+    parseMoney: parseMoney, formatMoney: formatMoney, round2: round2,
+    buildJournal: buildJournal, computeTotals: computeTotals,
+    toCSV: toCSV, toTSV: toTSV, parseCSV: parseCSV, linesFromCSV: linesFromCSV,
+    parseEmployeesPaste: parseEmployeesPaste, parseContractorsPaste: parseContractorsPaste,
+    parseADPText: parseADPText, parseTemplate: parseTemplate, toCSVWithTemplate: toCSVWithTemplate
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.PayrollJE = api;
+})(typeof window !== "undefined" ? window : this);
+
+  </script>
+  <script>
+/* =====================================================================
+   Payroll JE → QBO — UI controller
+   Workflow: upload ADP report -> upload JE template -> review grids
+             -> build & validate -> export in the template's format.
+   ===================================================================== */
+(function () {
+  "use strict";
+  var P = window.PayrollJE;
+  var $ = function (id) { return document.getElementById(id); };
+  var money = P.formatMoney, parseMoney = P.parseMoney;
+
+  var templateDescriptor = null; // set when a template is uploaded
+
+  /* ---------- tiny DOM helper ---------- */
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === "class") n.className = attrs[k];
+      else if (k === "text") n.textContent = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function moneyInput(val) {
+    var i = el("input", { type: "text", inputmode: "decimal", class: "cell-num", placeholder: "0.00" });
+    if (val != null && val !== 0 && val !== "") i.value = money(val);
+    i.addEventListener("blur", function () { var n = parseMoney(i.value); i.value = n ? money(n) : ""; recheckRow(i); });
+    return i;
+  }
+  function textInput(val, ph) {
+    var i = el("input", { type: "text", class: "cell-text", placeholder: ph || "" });
+    if (val) i.value = val;
+    return i;
+  }
+
+  /* ---------- employee / contractor rows ---------- */
+  function addEmpRow(data) {
+    data = data || {};
+    var tr = el("tr");
+    var name = textInput(data.name, "Name as in QBO");
+    var gross = moneyInput(data.gross), fit = moneyInput(data.fit),
+        soc = moneyInput(data.socsec), med = moneyInput(data.medcare), net = moneyInput(data.net);
+    var chk = el("td", { class: "n check-cell" });
+    var del = el("button", { class: "rowdel", title: "Remove", text: "✕" });
+    del.addEventListener("click", function () { tr.remove(); });
+    [name, gross, fit, soc, med, net].forEach(function (inp, i) {
+      tr.appendChild(el("td", { class: i === 0 ? "" : "n" }, [inp]));
+    });
+    tr.appendChild(chk);
+    tr.appendChild(el("td", { class: "n" }, [del]));
+    tr._fields = { name: name, gross: gross, fit: fit, socsec: soc, medcare: med, net: net, chk: chk };
+    $("empBody").appendChild(tr);
+    recheckRow(gross);
+    return tr;
+  }
+  function recheckRow(anyInput) {
+    var tr = anyInput.closest && anyInput.closest("tr");
+    if (!tr || !tr._fields || !tr._fields.chk) return;
+    var f = tr._fields;
+    var g = parseMoney(f.gross.value), sum = parseMoney(f.fit.value) + parseMoney(f.socsec.value) +
+            parseMoney(f.medcare.value) + parseMoney(f.net.value);
+    var diff = P.round2(g - sum);
+    if (!g && !sum) { f.chk.textContent = ""; f.chk.className = "n check-cell"; return; }
+    if (Math.abs(diff) < 0.005) { f.chk.textContent = "✓"; f.chk.className = "n check-cell ok"; }
+    else { f.chk.textContent = money(diff); f.chk.className = "n check-cell bad"; }
+  }
+  function addConRow(data) {
+    data = data || {};
+    var tr = el("tr");
+    var name = textInput(data.name, "Name as in QBO");
+    var comp = moneyInput(data.comp);
+    var del = el("button", { class: "rowdel", title: "Remove", text: "✕" });
+    del.addEventListener("click", function () { tr.remove(); });
+    tr.appendChild(el("td", {}, [name]));
+    tr.appendChild(el("td", { class: "n" }, [comp]));
+    tr.appendChild(el("td", { class: "n" }, [del]));
+    tr._fields = { name: name, comp: comp };
+    $("conBody").appendChild(tr);
+    return tr;
+  }
+
+  /* ---------- model <-> DOM ---------- */
+  function collectModel() {
+    var employees = [];
+    Array.prototype.forEach.call($("empBody").children, function (tr) {
+      var f = tr._fields;
+      if (!f.name.value.trim() && !parseMoney(f.gross.value)) return;
+      employees.push({ name: f.name.value, gross: parseMoney(f.gross.value), fit: parseMoney(f.fit.value),
+        socsec: parseMoney(f.socsec.value), medcare: parseMoney(f.medcare.value), net: parseMoney(f.net.value) });
+    });
+    var contractors = [];
+    Array.prototype.forEach.call($("conBody").children, function (tr) {
+      var f = tr._fields;
+      if (!f.name.value.trim() && !parseMoney(f.comp.value)) return;
+      contractors.push({ name: f.name.value, comp: parseMoney(f.comp.value) });
+    });
+    return {
+      settings: { klass: $("klass").value, location: $("location").value, state: $("state").value },
+      employees: employees, contractors: contractors,
+      employer: { socsec: parseMoney($("erSocsec").value), medcare: parseMoney($("erMedcare").value),
+        sui: parseMoney($("erSui").value), futa: parseMoney($("erFuta").value), extras: [] }
+    };
+  }
+  function loadModel(m, opts) {
+    opts = opts || {};
+    $("empBody").innerHTML = ""; $("conBody").innerHTML = "";
+    var s = m.settings || {};
+    if (s.klass != null && s.klass !== "") $("klass").value = s.klass;
+    if (s.location != null) $("location").value = s.location || "";
+    if (s.state) $("state").value = s.state;
+    (m.employees || []).forEach(addEmpRow);
+    (m.contractors || []).forEach(addConRow);
+    var e = m.employer || {};
+    $("erSocsec").value = e.socsec ? money(e.socsec) : "";
+    $("erMedcare").value = e.medcare ? money(e.medcare) : "";
+    $("erSui").value = e.sui ? money(e.sui) : "";
+    $("erFuta").value = e.futa ? money(e.futa) : "";
+    if (!(m.employees || []).length && !opts.noBlank) addEmpRow();
+    if (!(m.contractors || []).length && !opts.noBlank) addConRow();
+    syncSuiLabel();
+  }
+
+  /* ---------- read ADP file (PDF / CSV / XLSX) ---------- */
+  function handleADP(file) {
+    var ext = (file.name.split(".").pop() || "").toLowerCase();
+    setStatus("adpStatus", "Reading " + file.name + " …", "");
+    if (ext === "pdf") return readPdfText(file).then(applyADPText, function (err) {
+      setStatus("adpStatus", "Could not read the PDF: " + err + ". If it is a scanned image, enter rows manually.", "bad");
+    });
+    if (ext === "csv") { var r = new FileReader(); r.onload = function () { applyADPText(csvToText(r.result)); }; r.readAsText(file); return; }
+    if (ext === "xls" || ext === "xlsx") return readSheetRows(file).then(function (rows) {
+      applyADPText(rows.map(function (row) { return row.join("\n"); }).join("\n"));
+    }, function (err) { setStatus("adpStatus", "Could not read the spreadsheet: " + err, "bad"); });
+    setStatus("adpStatus", "Unsupported file type.", "bad");
+  }
+  function csvToText(csv) {
+    // put each cell on its own line so the ADP label/number parser can work
+    return P.parseCSV(csv).map(function (r) { return r.join("\n"); }).join("\n");
+  }
+  function applyADPText(text) {
+    var m = P.parseADPText(text);
+    loadModel(m, { noBlank: false });
+    if (m.settings.klass) $("klass").value = m.settings.klass;
+    var n = m.employees.length, c = m.contractors.length;
+    var msg = "Extracted <b>" + n + "</b> W-2 employee" + (n === 1 ? "" : "s") +
+      " and <b>" + c + "</b> 1099 contractor" + (c === 1 ? "" : "s") + ".";
+    if (m.settings.state) msg += " State: <b>" + m.settings.state + "</b>.";
+    if (m.employer && (m.employer.socsec || m.employer.medcare || m.employer.sui))
+      msg += " Employer taxes loaded from the totals page.";
+    msg += " <b>Review the rows below</b> — especially that each NAME matches your QBO name list.";
+    var extra = (m.flags || []);
+    if (extra.length) msg += "<ul>" + extra.map(function (f) { return "<li>" + escapeHtml(f) + "</li>"; }).join("") + "</ul>";
+    setStatus("adpStatus", msg, (n + c) ? "ok" : "bad");
+  }
+
+  function readPdfText(file) {
+    return new Promise(function (resolve, reject) {
+      if (!window.pdfjsLib) return reject("PDF reader library did not load (offline / blocked CDN).");
+      try { pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; } catch (e) {}
+      var r = new FileReader();
+      r.onload = function () {
+        pdfjsLib.getDocument({ data: new Uint8Array(r.result) }).promise.then(function (pdf) {
+          var jobs = [];
+          for (var p = 1; p <= pdf.numPages; p++) jobs.push(pdf.getPage(p).then(function (pg) { return pg.getTextContent(); }));
+          Promise.all(jobs).then(function (contents) {
+            var text = contents.map(function (ct) {
+              return ct.items.map(function (it) { return (it.str || "").trim(); }).filter(Boolean).join("\n");
+            }).join("\n");
+            resolve(text);
+          }).catch(function (e) { reject(String(e)); });
+        }).catch(function (e) { reject(String(e)); });
+      };
+      r.onerror = function () { reject("file read error"); };
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  /* ---------- read template (CSV / XLSX) ---------- */
+  function handleTemplate(file) {
+    var ext = (file.name.split(".").pop() || "").toLowerCase();
+    setStatus("templateStatus", "Reading " + file.name + " …", "");
+    function apply(rows) {
+      templateDescriptor = P.parseTemplate(rows);
+      var t = templateDescriptor;
+      var msg = "Template columns: <b>" + t.columns.join(" · ") + "</b>.";
+      if (t.defaults.klass) { msg += " Default Class: <b>" + escapeHtml(t.defaults.klass) + "</b>."; $("klass").value = t.defaults.klass; }
+      if (t.defaults.location) { $("location").value = t.defaults.location; }
+      if (t.source !== "uploaded") msg = "No <code>ACCOUNT</code> header found — using the standard RightTool format.";
+      setStatus("templateStatus", msg, t.source === "uploaded" ? "ok" : "bad");
+    }
+    if (ext === "csv") { var r = new FileReader(); r.onload = function () { apply(P.parseCSV(r.result)); }; r.readAsText(file); return; }
+    if (ext === "xls" || ext === "xlsx") return readSheetRows(file).then(apply, function (err) {
+      setStatus("templateStatus", "Could not read the template: " + err, "bad");
+    });
+    setStatus("templateStatus", "Unsupported file type.", "bad");
+  }
+
+  function readSheetRows(file) {
+    return new Promise(function (resolve, reject) {
+      if (!window.XLSX) return reject("spreadsheet reader library did not load (offline / blocked CDN).");
+      var r = new FileReader();
+      r.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+          resolve(rows.map(function (row) { return row.map(function (c) { return c == null ? "" : String(c); }); }));
+        } catch (e) { reject(String(e)); }
+      };
+      r.onerror = function () { reject("file read error"); };
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  /* ---------- build + render ---------- */
+  var lastLines = null;
+  function build() {
+    var res = P.buildJournal(collectModel());
+    lastLines = res.lines;
+    renderTiles(res.totals);
+    renderTable(res.lines);
+    renderFlags(res.flags);
+    $("resultsCard").classList.remove("hidden");
+    $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function renderFlags(flags) {
+    var box = $("flagBox");
+    if (!flags.length) { box.className = "err hidden"; box.innerHTML = ""; return; }
+    box.className = "flags";
+    box.innerHTML = "<b>⚠ " + flags.length + " item(s) to review:</b><ul>" +
+      flags.map(function (f) { return "<li>" + escapeHtml(f) + "</li>"; }).join("") + "</ul>";
+  }
+  function renderTiles(t) {
+    var tiles = $("tiles"); tiles.innerHTML = "";
+    function tile(k, v, cls) { tiles.appendChild(el("div", { class: "tile " + (cls || "") },
+      [el("div", { class: "k", text: k }), el("div", { class: "v", text: v })])); }
+    tile("Total debits", money(t.debits));
+    tile("Total credits", money(t.credits));
+    tile("Balanced", t.balanced ? "✓ Yes" : "✗ No", t.balanced ? "good" : "warnv");
+    tile("Payroll Payable", money(t.payable));
+  }
+  function renderTable(lines) {
+    var tbl = $("jeTable"); tbl.innerHTML = "";
+    $("jeCount").textContent = lines.length;
+    var head = el("tr");
+    ["ACCOUNT", "DEBITS", "CREDITS", "DESCRIPTION", "NAME", "LOCATION", "CLASS"].forEach(function (h) {
+      head.appendChild(el("th", { text: h }));
+    });
+    tbl.appendChild(el("thead", {}, [head]));
+    var tbody = el("tbody");
+    var lastGroup = null;
+    lines.forEach(function (l) {
+      var tr = el("tr");
+      if (l._group && l._group !== lastGroup) { tr.className = "grpstart"; lastGroup = l._group; }
+      tr.appendChild(el("td", { text: l.account }));
+      tr.appendChild(el("td", { class: "num", text: l.debit != null ? money(l.debit) : "" }));
+      tr.appendChild(el("td", { class: "num", text: l.credit != null ? money(l.credit) : "" }));
+      tr.appendChild(el("td", { text: l.description }));
+      tr.appendChild(el("td", { text: l.name }));
+      tr.appendChild(el("td", { text: l.location || "" }));
+      tr.appendChild(el("td", { text: l.klass }));
+      tbody.appendChild(tr);
+    });
+    var t = P.computeTotals(lines);
+    var trt = el("tr", { class: "totalrow" });
+    trt.appendChild(el("td", { text: "TOTAL" }));
+    trt.appendChild(el("td", { class: "num", text: money(t.debits) }));
+    trt.appendChild(el("td", { class: "num", text: money(t.credits) }));
+    trt.appendChild(el("td", { text: t.balanced ? "Balanced ✓" : "OUT OF BALANCE" }));
+    trt.appendChild(el("td")); trt.appendChild(el("td")); trt.appendChild(el("td"));
+    tbody.appendChild(trt);
+    tbl.appendChild(tbody);
+  }
+
+  /* ---------- export ---------- */
+  function fileStamp() {
+    var d = new Date();
+    var mm = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + mm + "-" + dd;
+  }
+  function download() {
+    if (!lastLines) return;
+    var csv = P.toCSVWithTemplate(lastLines, templateDescriptor);
+    var client = ($("client").value || "Payroll").trim().replace(/[^\w.-]+/g, "_");
+    var name = client + "_Payroll_JE_" + fileStamp() + ".csv";
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    var a = el("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    var b = $("dlBadge"); b.className = "badge ok"; b.textContent = "Saved " + name;
+  }
+  function copyTSV() {
+    if (!lastLines) return;
+    var tsv = P.toTSV(lastLines, true);
+    navigator.clipboard.writeText(tsv).then(function () {
+      var b = $("dlBadge"); b.className = "badge ok"; b.textContent = "Copied " + lastLines.length + " lines";
+    }, function () {
+      var b = $("dlBadge"); b.className = "badge bad"; b.textContent = "Copy failed — select the table manually";
+    });
+  }
+
+  /* ---------- paste modal ---------- */
+  var pasteTarget = null;
+  function openPaste(kind) {
+    pasteTarget = kind;
+    $("pasteTitle").textContent = kind === "emp" ? "Paste W-2 employee rows" : "Paste 1099 contractor rows";
+    $("pasteHelp").innerHTML = kind === "emp"
+      ? "One employee per line: <b>Name, Gross, FED FIT, FED SOCSEC, FED MEDCARE, Net</b>. Tab-, comma-, or 2-space separated. Missing taxes → 0."
+      : "One contractor per line: <b>Name, Compensation</b>.";
+    $("pasteArea").value = "";
+    $("pasteModal").classList.remove("hidden");
+    $("pasteArea").focus();
+  }
+  function applyPaste() {
+    var txt = $("pasteArea").value;
+    if (pasteTarget === "emp") P.parseEmployeesPaste(txt).forEach(addEmpRow);
+    else P.parseContractorsPaste(txt).forEach(addConRow);
+    $("pasteModal").classList.add("hidden");
+  }
+
+  /* ---------- misc ---------- */
+  function setStatus(id, html, kind) {
+    var b = $(id); b.innerHTML = html; b.classList.remove("hidden");
+    b.className = "assump" + (kind === "ok" ? " good-note" : kind === "bad" ? " bad-note" : "");
+  }
+  function syncSuiLabel() { $("suiLabel").textContent = ($("state").value || "").toUpperCase() || "ST"; }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fileLabel(input, spanId) {
+    input.addEventListener("change", function () { $(spanId).textContent = input.files[0] ? input.files[0].name : ""; });
+  }
+
+  /* ---------- wire up ---------- */
+  function init() {
+    fileLabel($("adpInput"), "adpName");
+    fileLabel($("templateInput"), "templateName");
+    $("adpInput").addEventListener("change", function (e) { if (e.target.files[0]) handleADP(e.target.files[0]); });
+    $("templateInput").addEventListener("change", function (e) { if (e.target.files[0]) handleTemplate(e.target.files[0]); });
+
+    $("addEmpBtn").addEventListener("click", function () { addEmpRow(); });
+    $("addConBtn").addEventListener("click", function () { addConRow(); });
+    $("pasteEmpBtn").addEventListener("click", function () { openPaste("emp"); });
+    $("pasteConBtn").addEventListener("click", function () { openPaste("con"); });
+    $("pasteApply").addEventListener("click", applyPaste);
+    $("pasteCancel").addEventListener("click", function () { $("pasteModal").classList.add("hidden"); });
+    $("pasteModal").addEventListener("click", function (e) { if (e.target === $("pasteModal")) $("pasteModal").classList.add("hidden"); });
+    $("buildBtn").addEventListener("click", build);
+    $("downloadBtn").addEventListener("click", download);
+    $("copyBtn").addEventListener("click", copyTSV);
+    $("clearAllBtn").addEventListener("click", function () {
+      templateDescriptor = null;
+      $("adpInput").value = ""; $("templateInput").value = "";
+      $("adpName").textContent = ""; $("templateName").textContent = "";
+      $("adpStatus").classList.add("hidden"); $("templateStatus").classList.add("hidden");
+      $("klass").value = "Consolidated:Non 340B"; $("location").value = ""; $("state").value = ""; $("client").value = "Payroll";
+      loadModel({ settings: {}, employees: [], contractors: [], employer: {} });
+      $("resultsCard").classList.add("hidden"); lastLines = null;
+    });
+    $("state").addEventListener("input", syncSuiLabel);
+
+    loadModel({ settings: {}, employees: [], contractors: [], employer: {} });
+  }
+  document.addEventListener("DOMContentLoaded", init);
+})();
+
+  </script>
+</body>
+</html>
