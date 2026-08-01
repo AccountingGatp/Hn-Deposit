@@ -25,7 +25,7 @@ ACCOUNT | DEBITS | CREDITS | DESCRIPTION | NAME | LOCATION | CLASS
 ### How to use
 
 1. Open `payroll-je.html`.
-2. **Upload the Paychex payroll report** — the **Payroll Details** report as a
+2. **Upload the ADP payroll report** — the **Payroll Details** report as a
    **PDF** (recommended), or a CSV/Excel export. The app reads each employee's
    wages, taxes and net pay, the 1099 contractor compensation, the state, and
    the company-total employer taxes, and fills the grids below.

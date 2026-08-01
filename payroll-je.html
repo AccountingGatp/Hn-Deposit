@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Payroll Journal Entry → QBO (RightTool) | GATP</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EJE%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="Upload a Paychex payroll report and your JE template, and generate a balanced RightTool-format journal entry for QuickBooks Online. Runs in your browser." />
+  <meta name="description" content="Upload an ADP payroll report and your JE template, and generate a balanced RightTool-format journal entry for QuickBooks Online. Runs in your browser." />
   <link rel="stylesheet" href="assets/styles.css" />
   <link rel="stylesheet" href="assets/payroll.css" />
 </head>
@@ -17,7 +17,7 @@
         <div class="logo">GATP</div>
         <div>
           <h1>Payroll Journal Entry → QBO</h1>
-          <p>Upload your Paychex payroll report and the template you want the JE in → the app extracts the data and builds a balanced journal entry.</p>
+          <p>Upload your ADP payroll report and the template you want the JE in → the app extracts the data and builds a balanced journal entry.</p>
         </div>
       </div>
       <div class="privacy">🔒 Your payroll data stays in your browser — it is never uploaded. (The PDF/Excel reader libraries load from a CDN.)</div>
@@ -25,18 +25,18 @@
   </header>
 
   <main class="wrap">
-    <!-- STEP 1: upload Paychex report -->
+    <!-- STEP 1: upload ADP report -->
     <section class="card">
-      <h2><span class="step-n">1</span> Upload the Paychex payroll report</h2>
+      <h2><span class="step-n">1</span> Upload the ADP payroll report</h2>
       <p class="hint">The provider's <b>Payroll Details</b> report — <b>PDF</b> (recommended), or a <b>CSV/Excel</b> export. The app reads each employee's wages, taxes and net pay, plus the company-total employer taxes.</p>
-      <label class="drop" id="dropPaychex">
+      <label class="drop" id="dropADP">
         <div class="ico">🧾</div>
-        <div class="t">Paychex Payroll Details</div>
+        <div class="t">ADP Payroll Details</div>
         <div class="s">.pdf, .csv, .xls or .xlsx</div>
-        <div class="file" id="paychexName"></div>
-        <input type="file" id="paychexInput" accept=".pdf,.csv,.xls,.xlsx" />
+        <div class="file" id="adpName"></div>
+        <input type="file" id="adpInput" accept=".pdf,.csv,.xls,.xlsx" />
       </label>
-      <div id="paychexStatus" class="assump hidden"></div>
+      <div id="adpStatus" class="assump hidden"></div>
     </section>
 
     <!-- STEP 2: upload template -->

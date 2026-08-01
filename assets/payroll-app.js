@@ -1,6 +1,6 @@
 /* =====================================================================
    Payroll JE → QBO — UI controller
-   Workflow: upload Paychex report -> upload JE template -> review grids
+   Workflow: upload ADP report -> upload JE template -> review grids
              -> build & validate -> export in the template's format.
    ===================================================================== */
 (function () {
@@ -121,25 +121,25 @@
     syncSuiLabel();
   }
 
-  /* ---------- read Paychex file (PDF / CSV / XLSX) ---------- */
-  function handlePaychex(file) {
+  /* ---------- read ADP file (PDF / CSV / XLSX) ---------- */
+  function handleADP(file) {
     var ext = (file.name.split(".").pop() || "").toLowerCase();
-    setStatus("paychexStatus", "Reading " + file.name + " …", "");
-    if (ext === "pdf") return readPdfText(file).then(applyPaychexText, function (err) {
-      setStatus("paychexStatus", "Could not read the PDF: " + err + ". If it is a scanned image, enter rows manually.", "bad");
+    setStatus("adpStatus", "Reading " + file.name + " …", "");
+    if (ext === "pdf") return readPdfText(file).then(applyADPText, function (err) {
+      setStatus("adpStatus", "Could not read the PDF: " + err + ". If it is a scanned image, enter rows manually.", "bad");
     });
-    if (ext === "csv") { var r = new FileReader(); r.onload = function () { applyPaychexText(csvToText(r.result)); }; r.readAsText(file); return; }
+    if (ext === "csv") { var r = new FileReader(); r.onload = function () { applyADPText(csvToText(r.result)); }; r.readAsText(file); return; }
     if (ext === "xls" || ext === "xlsx") return readSheetRows(file).then(function (rows) {
-      applyPaychexText(rows.map(function (row) { return row.join("\n"); }).join("\n"));
-    }, function (err) { setStatus("paychexStatus", "Could not read the spreadsheet: " + err, "bad"); });
-    setStatus("paychexStatus", "Unsupported file type.", "bad");
+      applyADPText(rows.map(function (row) { return row.join("\n"); }).join("\n"));
+    }, function (err) { setStatus("adpStatus", "Could not read the spreadsheet: " + err, "bad"); });
+    setStatus("adpStatus", "Unsupported file type.", "bad");
   }
   function csvToText(csv) {
-    // put each cell on its own line so the Paychex label/number parser can work
+    // put each cell on its own line so the ADP label/number parser can work
     return P.parseCSV(csv).map(function (r) { return r.join("\n"); }).join("\n");
   }
-  function applyPaychexText(text) {
-    var m = P.parsePaychexText(text);
+  function applyADPText(text) {
+    var m = P.parseADPText(text);
     loadModel(m, { noBlank: false });
     if (m.settings.klass) $("klass").value = m.settings.klass;
     var n = m.employees.length, c = m.contractors.length;
@@ -151,7 +151,7 @@
     msg += " <b>Review the rows below</b> — especially that each NAME matches your QBO name list.";
     var extra = (m.flags || []);
     if (extra.length) msg += "<ul>" + extra.map(function (f) { return "<li>" + escapeHtml(f) + "</li>"; }).join("") + "</ul>";
-    setStatus("paychexStatus", msg, (n + c) ? "ok" : "bad");
+    setStatus("adpStatus", msg, (n + c) ? "ok" : "bad");
   }
 
   function readPdfText(file) {
@@ -332,9 +332,9 @@
 
   /* ---------- wire up ---------- */
   function init() {
-    fileLabel($("paychexInput"), "paychexName");
+    fileLabel($("adpInput"), "adpName");
     fileLabel($("templateInput"), "templateName");
-    $("paychexInput").addEventListener("change", function (e) { if (e.target.files[0]) handlePaychex(e.target.files[0]); });
+    $("adpInput").addEventListener("change", function (e) { if (e.target.files[0]) handleADP(e.target.files[0]); });
     $("templateInput").addEventListener("change", function (e) { if (e.target.files[0]) handleTemplate(e.target.files[0]); });
 
     $("addEmpBtn").addEventListener("click", function () { addEmpRow(); });
@@ -349,9 +349,9 @@
     $("copyBtn").addEventListener("click", copyTSV);
     $("clearAllBtn").addEventListener("click", function () {
       templateDescriptor = null;
-      $("paychexInput").value = ""; $("templateInput").value = "";
-      $("paychexName").textContent = ""; $("templateName").textContent = "";
-      $("paychexStatus").classList.add("hidden"); $("templateStatus").classList.add("hidden");
+      $("adpInput").value = ""; $("templateInput").value = "";
+      $("adpName").textContent = ""; $("templateName").textContent = "";
+      $("adpStatus").classList.add("hidden"); $("templateStatus").classList.add("hidden");
       $("klass").value = "Consolidated:Non 340B"; $("location").value = ""; $("state").value = ""; $("client").value = "Payroll";
       loadModel({ settings: {}, employees: [], contractors: [], employer: {} });
       $("resultsCard").classList.add("hidden"); lastLines = null;

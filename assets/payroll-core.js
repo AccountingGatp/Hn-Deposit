@@ -332,8 +332,8 @@
   }
 
   /* ==================================================================
-     Paychex "Payroll Details" report parser
-     Reads the text extracted from a Paychex Payroll Details PDF (or a
+     ADP "Payroll Details" report parser
+     Reads the text extracted from a ADP Payroll Details PDF (or a
      pasted copy of it) and returns a model {settings, employees,
      contractors, employer}. Best-effort: always review in the grid.
      ================================================================== */
@@ -342,7 +342,7 @@
     return /^\(?\$?-?[\d,]+\.\d{2,4}\)?$/.test(String(s).trim());
   }
 
-  function parsePaychexText(text) {
+  function parseADPText(text) {
     var raw = String(text).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length; });
 
     // Stitch the "FED" / "MEDCARE" label that the PDF splits across two lines.
@@ -509,7 +509,7 @@
     buildJournal: buildJournal, computeTotals: computeTotals,
     toCSV: toCSV, toTSV: toTSV, parseCSV: parseCSV, linesFromCSV: linesFromCSV,
     parseEmployeesPaste: parseEmployeesPaste, parseContractorsPaste: parseContractorsPaste,
-    parsePaychexText: parsePaychexText, parseTemplate: parseTemplate, toCSVWithTemplate: toCSVWithTemplate
+    parseADPText: parseADPText, parseTemplate: parseTemplate, toCSVWithTemplate: toCSVWithTemplate
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
