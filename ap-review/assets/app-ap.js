@@ -153,63 +153,67 @@
 
   function renderCogs(model) {
     const s = model.stats;
+    const months = model.months || [];
+    const monthTh = months.map((m) => `<th class="num">${esc(m.label)}</th>`).join('');
+
     $('cTiles').innerHTML =
       tile('Bills reviewed', s.reviewed) +
-      tile('Distinct accounts', s.distinctAccounts) +
-      tile('Need correction', s.flagged, s.flagged ? 'warnv' : 'good') +
-      tile('No account #', s.withoutAccount);
+      tile('Distinct GLs', s.distinctAccounts) +
+      tile('Consistent', s.consistent, 'good') +
+      tile('Need changes', s.inconsistent, s.inconsistent ? 'warnv' : 'good');
 
-    // Summary line
     $('cSummaryLine').innerHTML =
-      `${s.totalBills} bills in file · ${s.pharmacyExcluded} Pharmacy Expense excluded · ` +
-      `${s.consistent} consistent · <b>${s.categoryMismatch}</b> category mismatch · ` +
-      `<b>${s.classMismatch}</b> class mismatch.`;
+      `${s.totalBills} bills · <b>${s.dueToFromExcluded}</b> “Due to/Due from” eliminated · ${s.monthsCovered} months · ` +
+      `<b>${s.consistent}</b> GLs consistent across all months · <b>${s.inconsistent}</b> need changes ` +
+      `(${s.categoryMismatch} category, ${s.classMismatch} class) · ${s.withoutAccount} without an account #.`;
 
     // Typo notes
     if (model.typoNotes.length) {
       $('cTypo').classList.remove('hidden');
-      $('cTypo').innerHTML = '<b>⚠ Possible data-entry typos</b> (kept as distinct keys — confirm against source):<ul>' +
+      $('cTypo').innerHTML = '<b>⚠ Possible data-entry typos</b> (kept as distinct GL keys — confirm against source):<ul>' +
         model.typoNotes.map((n) => `<li>${esc(n.relation)} — payee <b>${esc(n.payee)}</b></li>`).join('') + '</ul>';
     } else { $('cTypo').classList.add('hidden'); }
 
-    // Account Reconciliation table (mismatches first, already sorted; show flagged + top few OK)
-    let html = '<thead><tr><th>Key</th><th>Account # / Name</th><th>#Bills</th><th class="num">Total $</th>' +
-      '<th>Categories (count)</th><th>Classes (count)</th><th>Status</th></tr></thead><tbody>';
-    const show = model.groups.filter((g) => g.status !== 'OK')
-      .concat(model.groups.filter((g) => g.status === 'OK').slice(0, 20));
-    show.forEach((g) => {
-      html += `<tr class="${g.status !== 'OK' ? 'flagrow' : ''}">` +
-        `<td>${esc(g.keyType)}</td><td class="mono wrap">${esc(g.key)}</td>` +
-        `<td class="num">${g.billCount}</td><td class="num">${money(g.total)}</td>` +
-        `<td class="wrap">${esc(g.catText)}</td><td class="wrap">${esc(g.classText)}</td>` +
-        `<td>${statusCell(g.status)}</td></tr>`;
-    });
-    if (model.groups.filter((g) => g.status === 'OK').length > 20) {
-      html += `<tr><td colspan="7" class="muted">…plus ${model.groups.filter((g) => g.status === 'OK').length - 20} more consistent accounts (all in the download).</td></tr>`;
+    // Reconciliation (consistent GLs) — month grid (activity per month)
+    let html = '<thead><tr><th>Account # / GL</th><th>Category (GL)</th><th>Class</th><th class="num">#Mo</th>' +
+      `<th class="num">#Bills</th><th class="num">Total $</th>${monthTh}</tr></thead><tbody>`;
+    const span1 = 6 + months.length;
+    if (!model.reconciliation.length) {
+      html += `<tr><td colspan="${span1}" class="muted">No fully-consistent GLs found.</td></tr>`;
+    } else {
+      model.reconciliation.slice(0, 15).forEach((a) => {
+        const mc = a.perMonth.map((pm) => `<td class="num">${pm.count || ''}</td>`).join('');
+        html += `<tr><td class="mono wrap">${esc(a.key)}</td><td class="wrap">${esc(a.singleCategory)}</td>` +
+          `<td class="wrap">${esc(a.singleClass)}</td><td class="num">${a.monthsActive}</td>` +
+          `<td class="num">${a.billCount}</td><td class="num">${money(a.total)}</td>${mc}</tr>`;
+      });
+      if (model.reconciliation.length > 15) {
+        html += `<tr><td colspan="${span1}" class="muted">…plus ${model.reconciliation.length - 15} more consistent GLs (all in the Reconciliation tab of the download).</td></tr>`;
+      }
     }
     html += '</tbody>';
     $('cReconTable').innerHTML = html;
-    $('cReconCount').textContent = model.groups.length;
+    $('cReconCount').textContent = model.reconciliation.length;
 
-    // Exceptions detail
-    let eh = '<thead><tr><th>Src Row</th><th>Date</th><th>Bill No.</th><th>Payee</th><th>Account #</th>' +
-      '<th>Class (posted)</th><th>Majority Class</th><th>Category</th><th class="num">Total $</th></tr></thead><tbody>';
-    if (!model.exceptions.length) {
-      eh += '<tr><td colspan="9" class="muted">No flagged accounts — nothing to correct. 🎉</td></tr>';
+    // Inconsistencies — month grid, changing months highlighted
+    let eh = '<thead><tr><th>Account # / GL</th><th>Field</th><th>Suggested [review]</th>' +
+      `${monthTh}</tr></thead><tbody>`;
+    const span2 = 3 + months.length;
+    if (!model.inconsistencies.length) {
+      eh += `<tr><td colspan="${span2}" class="muted">No inconsistencies — every GL is consistent across the months. 🎉</td></tr>`;
     } else {
-      model.exceptions.forEach((e) => {
-        eh += '<tr>' +
-          `<td>${e.srcRow}</td><td>${esc(e.date)}</td><td class="mono">${esc(e.no)}</td>` +
-          `<td class="wrap">${esc(e.payee)}</td><td class="mono wrap">${esc(e.keyDisplay)}</td>` +
-          `<td class="${e.isMinorityClass ? 'minority' : ''}">${esc(e.klass)}</td>` +
-          `<td>${esc(e.majorityClass)}</td>` +
-          `<td class="${e.isMinorityCat ? 'minority' : ''} wrap">${esc(e.category)}</td>` +
-          `<td class="num">${money(e.total)}</td></tr>`;
+      model.inconsistencies.forEach((a) => {
+        const addRow = (field, suggested, pick) => {
+          const mc = a.perMonth.map((pm) => { const info = pick(pm); return `<td class="wrap ${info.mismatch ? 'minority' : ''}">${esc(info.text)}</td>`; }).join('');
+          eh += `<tr class="flagrow"><td class="mono wrap">${esc(a.key)}</td><td>${esc(field)}</td><td class="wrap">${esc(suggested)}</td>${mc}</tr>`;
+        };
+        if (a.catMis) addRow('Category', a.majorityCategory, (pm) => ({ text: pm.cat, mismatch: pm.catMismatch }));
+        if (a.clsMis) addRow('Class', a.majorityClass, (pm) => ({ text: pm.cls, mismatch: pm.clsMismatch }));
       });
     }
     eh += '</tbody>';
     $('cExcTable').innerHTML = eh;
-    $('cExcCount').textContent = model.exceptions.length;
+    $('cExcCount').textContent = model.inconsistencies.length;
 
     $('cDownload').disabled = false;
   }

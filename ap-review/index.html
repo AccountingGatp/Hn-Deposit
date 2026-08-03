@@ -75,13 +75,13 @@
         <h2><span class="step-n">2</span> Upload the Expenses / Bills register</h2>
         <p class="hint">Export an <b>Expenses/Bills register</b> (.xlsx, .xls or .csv) with columns like <b>Date, Type, No., Payee, Class, Category, Memo, Total</b>.</p>
         <div class="tool-intro">
-          <b>What this does:</b> enforces that every bill sharing the same <b>account number</b> carries exactly <b>one Category</b> and <b>one Class</b>.
+          <b>What this does:</b> checks that every GL (grouped by <b>account number</b>) carries exactly <b>one Category</b> and <b>one Class</b>, consistently <b>across every month</b>.
           <ul>
             <li>The account number is read from the <b>Memo</b>: a leading 4+ digit number (leading zeros preserved), otherwise the ship-to name up to “340B”.</li>
-            <li>Bills categorised as <b>“Pharmacy Expense”</b> are excluded before grouping.</li>
-            <li>A Category or Class of <b>“-Split-”</b> is a QuickBooks item-split — it’s treated as the same, not a separate value, so it never triggers a mismatch on its own (shown as “N –Split–” for reference).</li>
+            <li><b>“Due to / Due from”</b> GLs are eliminated (inter-company clearing accounts); every other GL is kept.</li>
+            <li>A Category or Class of <b>“-Split-”</b> is a QuickBooks item-split — treated as the same, not a separate value, so it never triggers a mismatch on its own.</li>
             <li>Every distinct Category/Class is shown with its bill count — the tool never asserts which value is “correct”; any majority is a review suggestion only.</li>
-            <li>Output: a 4-sheet GATP workbook (Summary · Account Reconciliation · Exceptions Detail · No Account #).</li>
+            <li>Output: a GATP workbook with <b>Reconciliation</b> (consistent GLs, month-by-month), <b>Inconsistencies</b> (changing months highlighted), <b>Summary — Changes Needed</b>, and <b>No Account #</b>.</li>
           </ul>
         </div>
         <div class="drops" style="grid-template-columns:1fr; margin-top:16px;">
@@ -106,10 +106,10 @@
         <div class="assump" id="cSummaryLine" style="margin-top:16px;"></div>
         <div class="note-box hidden" id="cTypo"></div>
 
-        <h3 class="section-title">Account Reconciliation — <span id="cReconCount"></span> accounts <span class="muted" style="font-weight:400;">(mismatches first)</span></h3>
+        <h3 class="section-title">Reconciliation — <span id="cReconCount"></span> consistent GLs <span class="muted" style="font-weight:400;">(same Category &amp; Class every month; month columns show bills posted)</span></h3>
         <div class="tablewrap"><table class="data" id="cReconTable"></table></div>
 
-        <h3 class="section-title">Exceptions — <span id="cExcCount"></span> bills on flagged accounts <span class="muted" style="font-weight:400;">(minority values highlighted)</span></h3>
+        <h3 class="section-title">Inconsistencies — <span id="cExcCount"></span> GLs need changes <span class="muted" style="font-weight:400;">(value booked each month; differing months highlighted)</span></h3>
         <div class="tablewrap"><table class="data" id="cExcTable"></table></div>
 
         <div class="actions" style="margin-top:20px;">

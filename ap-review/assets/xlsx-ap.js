@@ -13,6 +13,7 @@
   const ALT = 'FFD9E1F2';
   const WHITE = 'FFFFFFFF';
   const RED = 'FFC00000';
+  const GREEN = 'FF1A7F45';
   const AMBER = 'FFFFF2CC';
   const AMBERLINE = 'FFFFE0A3';
 
@@ -153,173 +154,169 @@
   }
 
   // ===========================================================================
-  //  COGS RECONCILIATION workbook (4 sheets)
+  //  COGS RECONCILIATION workbook
+  //  Tabs: 1) Reconciliation (consistent GLs, month grid)
+  //        2) Inconsistencies (month grid, changes highlighted)
+  //        3) Summary — Changes Needed
+  //        4) No Account # (Unverifiable)
   // ===========================================================================
   function buildCogsWorkbook(ExcelJS, model) {
     const wb = new ExcelJS.Workbook();
     titleBlock(wb);
     const st = model.stats;
+    const months = model.months || [];
+    const nMonths = months.length;
 
-    // ---- Sheet 1: Summary --------------------------------------------------
-    const s1 = sheet(wb, 'Summary');
-    s1.columns = [{ width: 50 }, { width: 16 }];
-    s1.getRow(1).getCell(1).value = 'COGS Reconciliation — Category / Class by Account';
-    s1.getRow(1).getCell(1).font = { name: 'Arial', size: 12, bold: true, color: { argb: NAVY } };
-    s1.mergeCells('A1:B1');
+    // ---- Sheet 1: Reconciliation (Consistent GLs) --------------------------
+    // Fixed cols then one column per month (bill count = activity), proving the
+    // single Category/Class held every month.
+    const s1 = sheet(wb, 'Reconciliation');
+    const fixed1 = ['Key Type', 'Account # / GL', 'Payee', 'Category (GL)', 'Class', '# Bills', 'Total $', '# Months', 'Status'];
+    const head1 = fixed1.concat(months.map((mo) => mo.label));
+    s1.addRow(head1);
+    s1.columns = [
+      { width: 9 }, { width: 28 }, { width: 22 }, { width: 40 }, { width: 22 },
+      { width: 8 }, { width: 14 }, { width: 9 }, { width: 14 },
+    ].concat(months.map(() => ({ width: 9 })));
+    const nc1 = head1.length;
+    model.reconciliation.forEach((a) => {
+      const base = [a.keyType, a.key, a.payee, a.singleCategory, a.singleClass, a.billCount, a.total, a.monthsActive, 'Consistent'];
+      const monthCells = a.perMonth.map((pm) => (pm.count ? pm.count : ''));
+      const row = s1.addRow(base.concat(monthCells));
+      row.getCell(2).value = String(a.key); row.getCell(2).numFmt = '@';
+      row.getCell(7).numFmt = '#,##0.00';
+      row.getCell(4).alignment = { wrapText: true, vertical: 'top' };
+      row.getCell(5).alignment = { wrapText: true, vertical: 'top' };
+      row.getCell(9).font = { name: 'Arial', size: 10, bold: true, color: { argb: GREEN } };
+    });
+    const n1 = model.reconciliation.length;
+    styleHeader(s1, 1, nc1);
+    if (n1 >= 1) styleBody(s1, 2, n1 + 1, nc1);
+    else { s1.getRow(2).getCell(1).value = 'No fully-consistent GLs found.'; s1.mergeCells(2, 1, 2, Math.max(2, nc1)); }
+    s1.getCell('D1').note = { texts: [{ text: 'These GLs carry ONE Category and ONE Class across every month shown. Month columns show the number of bills posted that month.' }] };
+
+    // ---- Sheet 2: Inconsistencies (month grid) -----------------------------
+    // One row per inconsistent dimension (Category and/or Class) per account,
+    // showing the value booked each month; cells that differ from the majority
+    // are highlighted amber.
+    const s2 = sheet(wb, 'Inconsistencies');
+    const fixed2 = ['Key Type', 'Account # / GL', 'Payee', 'Field', 'Distinct Values (with counts)', 'Suggested [review]'];
+    const head2 = fixed2.concat(months.map((mo) => mo.label));
+    s2.addRow(head2);
+    s2.columns = [
+      { width: 9 }, { width: 26 }, { width: 20 }, { width: 10 }, { width: 46 }, { width: 26 },
+    ].concat(months.map(() => ({ width: 22 })));
+    const nc2 = head2.length;
+    let r2 = 2;
+    model.inconsistencies.forEach((a) => {
+      const addLine = (field, valuesText, suggested, pick, isMis) => {
+        const base = [a.keyType, a.key, a.payee, field, valuesText, suggested];
+        const monthCells = a.perMonth.map((pm) => pick(pm).text);
+        const row = s2.getRow(r2);
+        base.concat(monthCells).forEach((v, i) => { row.getCell(i + 1).value = v; });
+        row.getCell(2).value = String(a.key); row.getCell(2).numFmt = '@';
+        row.getCell(5).alignment = { wrapText: true, vertical: 'top' };
+        row.getCell(6).alignment = { wrapText: true, vertical: 'top' };
+        // base styling
+        for (let c = 1; c <= nc2; c++) {
+          const cell = row.getCell(c);
+          cell.font = cell.font || { name: 'Arial', size: 10 };
+          cell.border = thin();
+          cell.alignment = Object.assign({ vertical: 'top', wrapText: c > 6 }, cell.alignment);
+        }
+        // highlight changing month cells
+        a.perMonth.forEach((pm, i) => {
+          const info = pick(pm);
+          const cell = row.getCell(7 + i);
+          if (info.mismatch) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMBERLINE } };
+            cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF9C5700' } };
+          }
+        });
+        r2 += 1;
+      };
+      if (a.catMis) addLine('Category', a.catText, a.majorityCategory, (pm) => ({ text: pm.cat, mismatch: pm.catMismatch }), true);
+      if (a.clsMis) addLine('Class', a.classText, a.majorityClass, (pm) => ({ text: pm.cls, mismatch: pm.clsMismatch }), true);
+    });
+    styleHeader(s2, 1, nc2);
+    if (r2 === 2) { s2.getRow(2).getCell(1).value = 'No inconsistencies — every GL is consistent across the months.'; s2.mergeCells(2, 1, 2, Math.max(2, nc2)); }
+
+    // ---- Sheet 3: Summary — Changes Needed ---------------------------------
+    const s3 = sheet(wb, 'Summary — Changes Needed');
+    s3.columns = [{ width: 9 }, { width: 30 }, { width: 22 }, { width: 22 }, { width: 46 }, { width: 26 }, { width: 46 }, { width: 26 }, { width: 8 }, { width: 14 }];
+    s3.getRow(1).getCell(1).value = 'COGS Reconciliation — GLs in which changes need to be made';
+    s3.getRow(1).getCell(1).font = { name: 'Arial', size: 12, bold: true, color: { argb: NAVY } };
+    s3.mergeCells('A1:J1');
 
     let r = 3;
-    s1.getRow(r).values = ['Metric', 'Value'];
-    styleHeader(s1, r, 2);
+    s3.getRow(r).values = ['Metric', 'Value'];
+    styleHeader(s3, r, 2);
     r++;
     const mStart = r;
     const metrics = [
       ['Total bills in register', st.totalBills],
-      ['Pharmacy Expense excluded', st.pharmacyExcluded],
+      ['"Due to / Due from" GLs eliminated', st.dueToFromExcluded],
       ['Bills reviewed', st.reviewed],
-      ['— with an account # / key', st.withAccount],
+      ['— with an account # / GL key', st.withAccount],
       ['— without an account # (unverifiable)', st.withoutAccount],
-      ['Distinct accounts / keys', st.distinctAccounts],
-      ['Consistent accounts (1 category & 1 class)', st.consistent],
-      ['Accounts with a CATEGORY mismatch', st.categoryMismatch],
-      ['Accounts with a CLASS mismatch', st.classMismatch],
-      ['Accounts requiring correction (total)', st.flagged],
+      ['Months covered', st.monthsCovered],
+      ['Distinct GLs / accounts', st.distinctAccounts],
+      ['Consistent across all months', st.consistent],
+      ['Inconsistent (need changes)', st.inconsistent],
+      ['— of which CATEGORY changes', st.categoryMismatch],
+      ['— of which CLASS changes', st.classMismatch],
     ];
     metrics.forEach((m) => {
-      const row = s1.getRow(r);
-      row.getCell(1).value = m[0];
-      row.getCell(2).value = m[1];
+      const row = s3.getRow(r);
+      row.getCell(1).value = m[0]; row.getCell(2).value = m[1];
       row.getCell(2).alignment = { horizontal: 'right' };
       r++;
     });
-    styleBody(s1, mStart, r - 1, 2);
+    styleBody(s3, mStart, r - 1, 2);
 
-    // Accounts requiring correction — mini table
     r += 1;
-    s1.getRow(r).getCell(1).value = 'Accounts requiring correction';
-    s1.getRow(r).getCell(1).font = { name: 'Arial', size: 11, bold: true, color: { argb: NAVY } };
-    r += 1;
-    const corrHdrRow = r;
-    s1.getRow(r).values = ['Account # / Key', 'Status'];
-    styleHeader(s1, r, 2);
+    const tHdr = r;
+    const h3 = ['Key Type', 'Account # / GL', 'Payee', 'Issue', 'Categories (with counts)', 'Suggested Category [review]',
+      'Classes (with counts)', 'Suggested Class [review]', '# Bills', 'Total $'];
+    s3.getRow(r).values = h3;
+    styleHeader(s3, r, h3.length);
     r++;
-    const corrStart = r;
-    if (model.flagged.length === 0) {
-      s1.getRow(r).getCell(1).value = 'None — every account carries a single Category and Class.';
-      s1.mergeCells(r, 1, r, 2);
+    const tStart = r;
+    if (model.summary.length === 0) {
+      s3.getRow(r).getCell(1).value = 'None — every GL is consistent across the months. 🎉';
+      s3.mergeCells(r, 1, r, h3.length);
       r++;
     } else {
-      model.flagged.forEach((g) => {
-        s1.getRow(r).getCell(1).value = (g.keyType === 'name' ? '[name] ' : '') + g.key;
-        s1.getRow(r).getCell(2).value = g.status;
+      model.summary.forEach((a) => {
+        const row = s3.getRow(r);
+        const vals = [a.keyType, a.key, a.payee, a.status, a.catText, a.catMis ? a.majorityCategory : '',
+          a.classText, a.clsMis ? a.majorityClass : '', a.billCount, a.total];
+        vals.forEach((v, i) => { row.getCell(i + 1).value = v; });
+        row.getCell(2).value = String(a.key); row.getCell(2).numFmt = '@';
+        row.getCell(10).numFmt = '#,##0.00';
+        [5, 6, 7, 8].forEach((c) => { row.getCell(c).alignment = { wrapText: true, vertical: 'top' }; });
+        row.getCell(4).font = { name: 'Arial', size: 10, bold: true, color: { argb: RED } };
         r++;
       });
     }
-    styleBody(s1, corrStart, r - 1, 2);
+    styleBody(s3, tStart, r - 1, h3.length);
 
     // Typo / variant notes
     r += 1;
-    s1.getRow(r).getCell(1).value = 'Possible data-entry typos (kept as distinct keys)';
-    s1.getRow(r).getCell(1).font = { name: 'Arial', size: 11, bold: true, color: { argb: NAVY } };
+    s3.getRow(r).getCell(1).value = 'Possible data-entry typos (kept as distinct GL keys — confirm against source)';
+    s3.getRow(r).getCell(1).font = { name: 'Arial', size: 11, bold: true, color: { argb: NAVY } };
     r += 1;
     if (model.typoNotes.length === 0) {
-      s1.getRow(r).getCell(1).value = 'None detected.';
-      s1.getRow(r).getCell(1).font = { name: 'Arial', size: 10, italic: true };
-      s1.mergeCells(r, 1, r, 2);
-      r++;
+      s3.getRow(r).getCell(1).value = 'None detected.';
+      s3.getRow(r).getCell(1).font = { name: 'Arial', size: 10, italic: true };
+      s3.mergeCells(r, 1, r, h3.length);
     } else {
       model.typoNotes.forEach((n) => {
-        s1.getRow(r).getCell(1).value = n.relation + ' — payee: ' + n.payee;
-        s1.getRow(r).getCell(1).font = { name: 'Arial', size: 10 };
-        s1.getRow(r).getCell(1).alignment = { wrapText: true };
-        s1.mergeCells(r, 1, r, 2);
+        s3.getRow(r).getCell(1).value = n.relation + ' — payee: ' + n.payee;
+        s3.getRow(r).getCell(1).font = { name: 'Arial', size: 10 };
+        s3.mergeCells(r, 1, r, h3.length);
         r++;
       });
-    }
-
-    // ---- Sheet 2: Account Reconciliation -----------------------------------
-    const s2 = sheet(wb, 'Account Reconciliation');
-    const h2 = ['Key Type', 'Account # / Name', '# Bills', 'Total $', '# Categories',
-      'Categories (with counts)', '# Classes', 'Classes (with counts)', 'Status'];
-    s2.addRow(h2);
-    s2.columns = [
-      { width: 10 }, { width: 30 }, { width: 8 }, { width: 14 }, { width: 12 },
-      { width: 48 }, { width: 10 }, { width: 40 }, { width: 22 },
-    ];
-    model.groups.forEach((g) => {
-      const row = s2.addRow([
-        g.keyType, g.key, g.billCount, g.total, g.catCount,
-        g.catText, g.classCount, g.classText, g.status,
-      ]);
-      row.getCell(4).numFmt = '#,##0.00';
-      row.getCell(6).alignment = { wrapText: true, vertical: 'top' };
-      row.getCell(8).alignment = { wrapText: true, vertical: 'top' };
-      if (g.status !== 'OK') {
-        row.getCell(9).font = { name: 'Arial', size: 10, bold: true, color: { argb: RED } };
-      }
-    });
-    const n2 = model.groups.length;
-    // TOTAL row (formula)
-    const totRow2 = s2.getRow(n2 + 2);
-    totRow2.getCell(2).value = 'TOTAL';
-    totRow2.getCell(2).font = { name: 'Arial', size: 10, bold: true };
-    if (n2 >= 1) {
-      totRow2.getCell(3).value = { formula: `SUM(C2:C${n2 + 1})` };
-      totRow2.getCell(4).value = { formula: `SUM(D2:D${n2 + 1})` };
-    } else {
-      totRow2.getCell(3).value = 0; totRow2.getCell(4).value = 0;
-    }
-    totRow2.getCell(3).font = { name: 'Arial', size: 10, bold: true };
-    totRow2.getCell(4).font = { name: 'Arial', size: 10, bold: true };
-    totRow2.getCell(4).numFmt = '#,##0.00';
-    styleHeader(s2, 1, 9);
-    if (n2 >= 1) styleBody(s2, 2, n2 + 1, 9);
-
-    // ---- Sheet 3: Exceptions (Detail) --------------------------------------
-    const s3 = sheet(wb, 'Exceptions (Detail)');
-    const h3 = ['Src Row', 'Date', 'Bill No.', 'Payee', 'Account #', 'Class (posted)',
-      'Majority Class [review]', 'Category', 'Total $', 'Memo'];
-    s3.addRow(h3);
-    s3.columns = [
-      { width: 8 }, { width: 12 }, { width: 14 }, { width: 26 }, { width: 26 },
-      { width: 22 }, { width: 22 }, { width: 40 }, { width: 14 }, { width: 60 },
-    ];
-    model.exceptions.forEach((e) => {
-      const row = s3.addRow([
-        e.srcRow, e.date, e.no, e.payee, e.keyDisplay, e.klass,
-        e.majorityClass, e.category, e.total, e.memo,
-      ]);
-      row.getCell(9).numFmt = '#,##0.00';
-      row.getCell(10).alignment = { wrapText: true, vertical: 'top' };
-      row.getCell(5).value = String(e.keyDisplay); row.getCell(5).numFmt = '@';
-      if (e.isMinorityClass) {
-        [6].forEach((c) => {
-          row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMBERLINE } };
-          row.getCell(c).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF9C5700' } };
-        });
-      }
-      if (e.isMinorityCat) {
-        row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AMBERLINE } };
-        row.getCell(8).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF9C5700' } };
-      }
-    });
-    const n3 = model.exceptions.length;
-    styleHeader(s3, 1, 10);
-    if (n3 >= 1) {
-      // styleBody but keep the amber highlights we set above
-      for (let rr = 2; rr <= n3 + 1; rr++) {
-        const row = s3.getRow(rr);
-        const alt = (rr - 2) % 2 === 1;
-        for (let c = 1; c <= 10; c++) {
-          const cell = row.getCell(c);
-          if (!cell.font) cell.font = { name: 'Arial', size: 10 };
-          cell.border = thin();
-          if (alt && !cell.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ALT } };
-          cell.alignment = Object.assign({ vertical: 'top' }, cell.alignment);
-        }
-      }
-    } else {
-      s3.getRow(2).getCell(1).value = 'No flagged accounts — nothing to correct.';
-      s3.mergeCells(2, 1, 2, 10);
     }
 
     // ---- Sheet 4: No Account # (Unverifiable) ------------------------------

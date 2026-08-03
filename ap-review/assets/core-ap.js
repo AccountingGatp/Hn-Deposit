@@ -253,7 +253,15 @@
       .join(' | ');
   }
 
-  // rows: array-of-arrays (whole sheet). Returns full reconciliation model.
+  // "Due to / Due from" inter-company GLs are clearing accounts, not real
+  // expense/COGS GLs — they are eliminated before reconciliation.
+  function isDueToFrom(cat) {
+    const s = clean(cat).toLowerCase();
+    return /\bdue\b/.test(s) && /\b(to|from)\b/.test(s);
+  }
+
+  // rows: array-of-arrays (whole sheet). Returns full reconciliation model, with a
+  // month-by-month view of every account's GL (Category) and Class.
   function analyseCogs(rows) {
     const hdr = findHeaderRow(rows, ['category', 'memo']);
     if (!hdr) {
@@ -270,7 +278,7 @@
     const cTotal = pickCol(cols, ['total', 'amount']);
 
     const bills = [];
-    let pharmacyExcluded = 0;
+    let dueToFromExcluded = 0;
 
     for (let r = hdr.idx + 1; r < rows.length; r++) {
       const row = rows[r] || [];
@@ -283,9 +291,11 @@
       // A real bill needs at least a category or memo; skip stray rows.
       if (!category && !memo && !(cTotal >= 0 && parseAmount(row[cTotal]))) continue;
 
-      if (/^pharmacy expense$/i.test(category)) { pharmacyExcluded++; continue; }
+      // Eliminate "Due to / Due from" GLs; every other GL is kept.
+      if (isDueToFrom(category)) { dueToFromExcluded += 1; continue; }
 
       const acct = extractAccountKey(memo);
+      const dp = cDate >= 0 ? parseDateParts(row[cDate]) : null;
       bills.push({
         srcRow: r + 1, // 1-based, matching the spreadsheet row number
         date: cDate >= 0 ? clean(row[cDate]) : '',
@@ -298,10 +308,13 @@
         total: cTotal >= 0 ? parseAmount(row[cTotal]) : 0,
         acctType: acct.type,
         acctKey: acct.key,
+        monthKey: dp ? dp.y * 100 + dp.m : null,
+        y: dp ? dp.y : null,
+        m: dp ? dp.m : null,
       });
     }
 
-    // Group reconcilable bills by account key.
+    // Group reconcilable bills by account key, tracking per-month coding.
     const groups = new Map(); // key -> group
     const noAccount = [];
     for (const b of bills) {
@@ -313,6 +326,7 @@
           bills: [], catCounts: new Map(), classCounts: new Map(),
           splitCat: 0, splitClass: 0,
           payees: new Set(), total: 0,
+          byMonth: new Map(),
         });
       }
       const g = groups.get(gk);
@@ -321,14 +335,41 @@
       g.payees.add(b.payee);
       // A Category/Class of "-Split-" is a QuickBooks item-split, not a real
       // distinct value — count it separately so it never triggers a mismatch.
-      if (isSplitPlaceholder(b.category)) g.splitCat += 1;
-      else g.catCounts.set(b.category, (g.catCounts.get(b.category) || 0) + 1);
-      if (isSplitPlaceholder(b.klass)) g.splitClass += 1;
-      else g.classCounts.set(b.klass, (g.classCounts.get(b.klass) || 0) + 1);
+      const catSplit = isSplitPlaceholder(b.category);
+      const clsSplit = isSplitPlaceholder(b.klass);
+      if (catSplit) g.splitCat += 1; else g.catCounts.set(b.category, (g.catCounts.get(b.category) || 0) + 1);
+      if (clsSplit) g.splitClass += 1; else g.classCounts.set(b.klass, (g.classCounts.get(b.klass) || 0) + 1);
+      if (b.monthKey != null) {
+        if (!g.byMonth.has(b.monthKey)) {
+          g.byMonth.set(b.monthKey, { cats: new Map(), classes: new Map(), splitCat: 0, splitClass: 0, count: 0, total: 0 });
+        }
+        const mm = g.byMonth.get(b.monthKey);
+        mm.count += 1; mm.total += b.total;
+        if (catSplit) mm.splitCat += 1; else mm.cats.set(b.category, (mm.cats.get(b.category) || 0) + 1);
+        if (clsSplit) mm.splitClass += 1; else mm.classes.set(b.klass, (mm.classes.get(b.klass) || 0) + 1);
+      }
     }
 
-    // Status + majority (review suggestion only) per group.
-    const groupList = [];
+    // Global, chronological list of months present across all grouped bills.
+    const mkeys = new Map();
+    const years = new Set();
+    groups.forEach((g) => g.bills.forEach((b) => {
+      if (b.monthKey != null) { mkeys.set(b.monthKey, { y: b.y, m: b.m }); years.add(b.y); }
+    }));
+    const multiYear = years.size > 1;
+    const months = Array.from(mkeys.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([key, p]) => ({ key, y: p.y, m: p.m, label: MONTHS[p.m] + (multiYear ? " '" + String(p.y).slice(-2) : '') }));
+
+    const joinCell = (map, split) => {
+      const vals = Array.from(map.keys());
+      let s = vals.join(' / ');
+      if (split) s = s ? s + ' / –Split–' : '–Split–';
+      return s;
+    };
+
+    // Build per-account entries with a month-by-month grid.
+    const accounts = [];
     groups.forEach((g) => {
       const catMis = g.catCounts.size > 1;
       const clsMis = g.classCounts.size > 1;
@@ -336,72 +377,77 @@
       if (catMis && clsMis) status = 'CATEGORY+CLASS MISMATCH';
       else if (catMis) status = 'CATEGORY MISMATCH';
       else if (clsMis) status = 'CLASS MISMATCH';
-      const splitNote = (base, n) => {
-        if (!n) return base;
-        const tag = n + ' –Split–';
-        return base ? base + ' · ' + tag : tag;
-      };
-      groupList.push({
+      const splitNote = (base, n) => (n ? (base ? base + ' · ' + n + ' –Split–' : n + ' –Split–') : base);
+      const majorityCategory = majorityOf(g.catCounts);
+      const majorityClass = majorityOf(g.classCounts);
+
+      let monthsActive = 0;
+      const perMonth = months.map((mo) => {
+        const mm = g.byMonth.get(mo.key);
+        if (!mm) return { count: 0, total: 0, cat: '', cls: '', catMismatch: false, clsMismatch: false };
+        monthsActive += 1;
+        const catVals = Array.from(mm.cats.keys());
+        const clsVals = Array.from(mm.classes.keys());
+        return {
+          count: mm.count,
+          total: mm.total,
+          cat: joinCell(mm.cats, mm.splitCat),
+          cls: joinCell(mm.classes, mm.splitClass),
+          catMismatch: catMis && catVals.some((c) => c !== majorityCategory),
+          clsMismatch: clsMis && clsVals.some((c) => c !== majorityClass),
+        };
+      });
+
+      accounts.push({
         keyType: g.keyType,
         key: g.key,
+        keyDisplay: (g.keyType === 'name' ? '[name] ' : '') + g.key,
+        payee: Array.from(g.payees).filter(Boolean).join(', '),
         billCount: g.bills.length,
         total: g.total,
+        monthsActive,
         catCount: g.catCounts.size,
         catText: splitNote(fmtCounts(g.catCounts), g.splitCat),
         classCount: g.classCounts.size,
         classText: splitNote(fmtCounts(g.classCounts), g.splitClass),
-        majorityCategory: majorityOf(g.catCounts),
-        majorityClass: majorityOf(g.classCounts),
-        status,
-        catMis, clsMis,
-        bills: g.bills,
+        singleCategory: g.catCounts.size === 1 ? majorityCategory : '',
+        singleClass: g.classCounts.size === 1 ? majorityClass : '',
+        majorityCategory, majorityClass,
+        status, catMis, clsMis,
+        perMonth,
         payees: Array.from(g.payees).filter(Boolean),
       });
     });
 
-    // Detect likely typo/variant numeric keys (truncated forms of one another with
-    // the same payee). Noted only — keys are kept distinct.
-    const typoNotes = detectTypos(groupList);
+    // Likely typo/variant numeric keys (truncated forms of one another, same payee).
+    const typoNotes = detectTypos(accounts);
 
-    // Sort: mismatches first (by severity, then $ desc), then OK groups by $ desc.
     const rank = (s) => (s === 'CATEGORY+CLASS MISMATCH' ? 0 : s === 'CATEGORY MISMATCH' ? 1 : s === 'CLASS MISMATCH' ? 2 : 3);
-    groupList.sort((a, b) => (rank(a.status) - rank(b.status)) || (b.total - a.total));
-
-    const flagged = groupList.filter((g) => g.status !== 'OK');
-
-    // Exceptions detail: every bill on a flagged account, minority-class flagged.
-    const exceptions = [];
-    flagged.forEach((g) => {
-      g.bills.forEach((b) => {
-        exceptions.push({
-          srcRow: b.srcRow, date: b.date, no: b.no, payee: b.payee,
-          keyDisplay: (g.keyType === 'name' ? '[name] ' : '') + g.key,
-          klass: b.klass, majorityClass: g.majorityClass,
-          isMinorityClass: g.clsMis && !isSplitPlaceholder(b.klass) && b.klass !== g.majorityClass,
-          category: b.category, majorityCategory: g.majorityCategory,
-          isMinorityCat: g.catMis && !isSplitPlaceholder(b.category) && b.category !== g.majorityCategory,
-          total: b.total, memo: b.memo, status: g.status,
-        });
-      });
-    });
+    const byTotal = (a, b) => b.total - a.total;
+    const reconciliation = accounts.filter((a) => a.status === 'OK').sort(byTotal);
+    const inconsistencies = accounts.filter((a) => a.status !== 'OK')
+      .sort((a, b) => (rank(a.status) - rank(b.status)) || byTotal(a, b));
 
     return {
-      groups: groupList,
-      flagged,
-      exceptions,
+      months,
+      accounts,
+      reconciliation,   // consistent GLs (accurate across the months)
+      inconsistencies,  // GLs whose Category/Class changes
+      summary: inconsistencies, // GLs in which changes need to be made
       noAccount,
       typoNotes,
       stats: {
-        totalBills: bills.length + pharmacyExcluded,
-        pharmacyExcluded,
+        totalBills: bills.length + dueToFromExcluded,
+        dueToFromExcluded,
         reviewed: bills.length,
         withAccount: bills.length - noAccount.length,
         withoutAccount: noAccount.length,
-        distinctAccounts: groupList.length,
-        consistent: groupList.filter((g) => g.status === 'OK').length,
-        categoryMismatch: groupList.filter((g) => g.catMis).length,
-        classMismatch: groupList.filter((g) => g.clsMis).length,
-        flagged: flagged.length,
+        distinctAccounts: accounts.length,
+        monthsCovered: months.length,
+        consistent: reconciliation.length,
+        inconsistent: inconsistencies.length,
+        categoryMismatch: accounts.filter((a) => a.catMis).length,
+        classMismatch: accounts.filter((a) => a.clsMis).length,
       },
     };
   }
@@ -437,7 +483,7 @@
     // vendor
     analyseVendors,
     // cogs
-    extractAccountKey, analyseCogs, detectTypos, fmtCounts, majorityOf,
+    extractAccountKey, isDueToFrom, analyseCogs, detectTypos, fmtCounts, majorityOf,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
