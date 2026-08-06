@@ -264,6 +264,40 @@
     return { imported, excluded };
   }
 
+  // ---- Dashboard aggregation --------------------------------------------------
+  // Groups imported rows by `field`, sums |amount|, folds the long tail past
+  // `topN` into "Other". Sorted descending by amount. Used by the dashboard page.
+  function aggregate(imported, field, topN) {
+    const map = new Map();
+    imported.forEach((r) => {
+      const key = r[field] || '(blank)';
+      if (!map.has(key)) map.set(key, { key, amount: 0, count: 0 });
+      const e = map.get(key);
+      e.amount += Math.abs(r.amount);
+      e.count += 1;
+    });
+    const rows = Array.from(map.values()).sort((a, b) => b.amount - a.amount);
+    if (!topN || rows.length <= topN) return rows;
+    const head = rows.slice(0, topN - 1);
+    const tail = rows.slice(topN - 1);
+    const other = tail.reduce((acc, r) => ({ key: 'Other', amount: acc.amount + r.amount, count: acc.count + r.count }), { key: 'Other', amount: 0, count: 0 });
+    head.push(other);
+    return head;
+  }
+
+  function aggregateReasons(excluded) {
+    const map = new Map();
+    excluded.forEach((e) => {
+      // First clause of the reason string is the dominant driver of a multi-cause reason.
+      const key = String(e.reason || '(no reason)').split('.')[0].trim() + '.';
+      if (!map.has(key)) map.set(key, { key, amount: 0, count: 0 });
+      const g = map.get(key);
+      g.amount += Math.abs(e.amount || 0);
+      g.count += 1;
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }
+
   function reconcile(bankRows, imported, excluded) {
     const bankTotal = bankRows.reduce((a, r) => a + (isNaN(r.amount) ? 0 : r.amount), 0);
     const impTotal = imported.reduce((a, r) => a + r.amount, 0);
@@ -276,7 +310,7 @@
     parseAmount, parseUSDate, fmtDate, dateKey, dateRange, round2,
     norm, tokens, lastSegment, stripLeadingAcctNo, tokenOverlapScore,
     buildLookups, isIntercompanyAccount, lookupCategory, lookupClass, lookupVendor,
-    matchTransactions, process, reconcile,
+    matchTransactions, process, reconcile, aggregate, aggregateReasons,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

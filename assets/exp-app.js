@@ -4,6 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
   const LS_KEY = 'expBankAccounts.v1';
+  const DASH_KEY = 'expDashboardData.v1';
 
   const state = {
     bankAccounts: [],
@@ -427,6 +428,23 @@
     renderImportTable();
     renderReviewTable();
     updateDownloadGate();
+    saveDashboardSnapshot();
+  }
+
+  // ---------- Dashboard hand-off (localStorage; read by expense-dashboard.html) ----------
+  function saveDashboardSnapshot() {
+    const r = state.result;
+    if (!r) return;
+    const rec = ExpCore.reconcile(state.bankRows, r.imported, r.excluded);
+    const snapshot = {
+      bankAccountLabel: state.selectedAccount ? state.selectedAccount.label : '',
+      dateLabel: state.dateLabel,
+      builtAt: Date.now(),
+      reconciliation: rec,
+      imported: r.imported.map((p) => ({ date: p.date, payee: p.payee, account: p.account, amount: p.amount, klass: p.klass, tieBreak: !!p.tieBreak, forcedCorporate: !!p.forcedCorporate })),
+      excluded: r.excluded.map((e) => ({ date: e.date, amount: e.amount, reason: e.reason })),
+    };
+    try { localStorage.setItem(DASH_KEY, JSON.stringify(snapshot)); } catch (e) { /* storage full/unavailable — dashboard link still works, just stale */ }
   }
 
   function renderImportTable() {
