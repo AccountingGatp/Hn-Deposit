@@ -114,12 +114,16 @@
     </div>
   </main>
 
-  <!-- Vendored libraries (no CDN) -->
-  <script src="vendor/xlsx.full.min.js"></script>
-  <script src="vendor/exceljs.min.js"></script>
-  <!-- App logic -->
-  <script src="assets/core.js"></script>
-  <script src="assets/xlsx-build.js"></script>
-  <script src="assets/app.js"></script>
+  <!-- Vendored libraries, local-first with a version-pinned CDN fallback -->
+  <script src="assets/vendor-loader.js"></script>
+  <script>
+    GATPLoadScripts([
+      'vendor/xlsx.full.min.js',
+      'vendor/exceljs.min.js',
+      'assets/core.js',
+      'assets/xlsx-build.js',
+      'assets/app.js',
+    ], function () {});
+  </script>
 </body>
 </html>

@@ -607,7 +607,7 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function init() {
     state.bankAccounts = loadBankAccounts();
     renderAcctSelect();
     $('acctSelect').addEventListener('change', onAcctChange);
@@ -622,5 +622,9 @@
     $('confirmCheck').addEventListener('change', updateDownloadGate);
     $('downloadBtn').addEventListener('click', download);
     wireTabs();
-  });
+  }
+  // Scripts here may be injected (and thus run) after DOMContentLoaded already
+  // fired, so don't rely solely on that event — init immediately if it's too late.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

@@ -293,10 +293,14 @@
     drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function init() {
     wireDrop('dropBank', 'bankInput', handleBank);
     wireDrop('dropCust', 'custInput', handleCust);
     $('processBtn').addEventListener('click', runProcess);
     $('downloadBtn').addEventListener('click', download);
-  });
+  }
+  // Scripts here may be injected (and thus run) after DOMContentLoaded already
+  // fired, so don't rely solely on that event — init immediately if it's too late.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
