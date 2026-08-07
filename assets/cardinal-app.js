@@ -47,9 +47,10 @@
       }
       return chain.then(function () {
         var text = pageItems.map(itemsToText).join('\n');
-        var shipTo = null;
+        var shipTo = null, remit = '';
         for (var i = 0; i < pageItems.length && !shipTo; i++) shipTo = geomShipTo(pageItems[i]);
-        return { text: text, shipTo: shipTo };
+        for (var j = 0; j < pageItems.length && !remit; j++) remit = geomRemit(pageItems[j]);
+        return { text: text, shipTo: shipTo, remit: remit };
       });
     });
   }
@@ -123,6 +124,29 @@
       name: textLines[0] || '',
       address: textLines.slice(1).join(', '),
     };
+  }
+
+  // Column-aware REMITTANCE (vendor pay-to) address reader. The block is a
+  // single column stacked directly under the "REMITTANCE" label:
+  // company / PO Box / city-state-zip, then the remit email.
+  function geomRemit(items) {
+    items = items.filter(function (it) { return it.str.trim() !== ''; });
+    var label = items.find(function (it) { return /^REMITTANCE$/i.test(it.str.trim()); });
+    if (!label) return '';
+    var colX = label.x;
+    var block = items.filter(function (it) {
+      return Math.abs(it.x - colX) < 40 && it.y < label.y && it.y > label.y - 70 &&
+        !/@|Please\s+remit/i.test(it.str);
+    });
+    block.sort(function (a, b) { return b.y - a.y; });
+    var out = [];
+    for (var i = 0; i < block.length; i++) {
+      var s = block[i].str.replace(/\s+/g, ' ').trim();
+      if (!s) continue;
+      out.push(s);
+      if (/\b[A-Z]{2}\s*\d{5}(?:-\d{4})?\b/.test(s)) break; // stop after city/state/zip
+    }
+    return out.join(', ');
   }
 
   function readFileAsArrayBuffer(file) {
@@ -230,6 +254,8 @@
               inv.warnings = inv.warnings.filter(function (w) { return w !== 'Ship-To number not found'; });
               if (!inv.shipTo) inv.warnings.push('Ship-To number not found');
             }
+            // Column-aware remit/mailing address wins when found.
+            if (res.remit) inv.remitAddress = res.remit;
             parsed.push(inv);
           })
           .catch(function () { parsed.push(errorInvoice(file.name)); });

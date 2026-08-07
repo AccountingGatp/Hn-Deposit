@@ -73,6 +73,9 @@ res.rows.forEach(function (row, i) {
   eq('billNo', row.billNo, e.no);
   eq('amount', row.amount, e.amt);
   ok('no review flags', row.review.length === 0);
+  // mailing address = vendor remit-to from the bill's REMITTANCE block
+  ok('mailing has PO Box', /PO Box \d+/.test(row.mailingAddress));
+  ok('mailing city matches bill', row.mailingAddress.indexOf(key === 'invoiceReprint4' ? 'Atlanta GA 30384-2605' : 'Los Angeles CA 90074-6412') !== -1);
 });
 
 console.log('\n== Summary ==');

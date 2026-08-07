@@ -476,6 +476,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var mEnt = t.match(/(CARDINAL\s+HEALTH[^\n]*?LLC[^\n]*)/i);
     if (mEnt) out.cardinalEntity = clean(mEnt[1]);
 
+    // -- Vendor mailing (remit-to) address from the REMITTANCE block --
+    out.remitAddress = extractRemit(t);
+
     // -- Ship-To number + name/address block --
     var ship = extractShipTo(t, flat);
     out.shipTo = ship.number;
@@ -508,6 +511,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var mNet = flat.match(/NET\s+AMOUNT\s*\$?\s*([\d,]+\.\d{2})/i);
     if (mNet) return parseAmount(mNet[1]);
     return NaN;
+  }
+
+  // The vendor's pay-to (mailing) address, from the invoice's REMITTANCE
+  // block — e.g. "CARDINAL HEALTH 110, LLC, PO Box 56412, Los Angeles CA
+  // 90074-6412". This is the "mailing address" for the bill (whom you pay),
+  // as opposed to the ship-to/delivery store address.
+  function extractRemit(t) {
+    t = String(t || '').replace(/\r/g, '');
+    var m = t.match(/REMITTANCE\s*([\s\S]*?)(?:Please\s+remit|SUB\s+TOTAL|FOR\s+SDS|IN\s+THE\s+ABSENCE)/i);
+    var blk = m ? m[1] : t;
+    var company = (blk.match(/(CARDINAL\s+HEALTH[^\n]*?LLC)/i) || [])[1];
+    var po = (blk.match(/P\.?\s*O\.?\s*Box\s*\d+/i) || [])[0];
+    var csz = (blk.match(/([A-Za-z .]+?,?\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?)/) || [])[1];
+    var parts = [company, po, csz].filter(Boolean).map(clean);
+    return parts.join(', ');
   }
 
   // Cardinal ship-to numbers are 9–11 digit account ids that print right
@@ -712,8 +730,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
       // Description = the store name; prefer the invoice's, fall back to GL.
       var description = inv.shipToName || (gl && gl.name) || '';
-      // Mailing address = ship-to store address (invoice first, else GL).
-      var mailing = inv.shipToAddress || (gl && gl.address) || '';
+      // Mailing address = the vendor's pay-to (remit) address from the bill;
+      // fall back to the ship-to/GL address only if the remit block is missing.
+      var mailing = inv.remitAddress || inv.shipToAddress || (gl && gl.address) || '';
       // Memo = the ship-to reference, matching how the GL records it.
       var memo = (inv.shipTo ? inv.shipTo + ' ' : '') + (inv.shipToName || (gl && gl.name) || '');
       memo = clean(memo);
@@ -1014,9 +1033,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
       return chain.then(function () {
         var text = pageItems.map(itemsToText).join('\n');
-        var shipTo = null;
+        var shipTo = null, remit = '';
         for (var i = 0; i < pageItems.length && !shipTo; i++) shipTo = geomShipTo(pageItems[i]);
-        return { text: text, shipTo: shipTo };
+        for (var j = 0; j < pageItems.length && !remit; j++) remit = geomRemit(pageItems[j]);
+        return { text: text, shipTo: shipTo, remit: remit };
       });
     });
   }
@@ -1090,6 +1110,29 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       name: textLines[0] || '',
       address: textLines.slice(1).join(', '),
     };
+  }
+
+  // Column-aware REMITTANCE (vendor pay-to) address reader. The block is a
+  // single column stacked directly under the "REMITTANCE" label:
+  // company / PO Box / city-state-zip, then the remit email.
+  function geomRemit(items) {
+    items = items.filter(function (it) { return it.str.trim() !== ''; });
+    var label = items.find(function (it) { return /^REMITTANCE$/i.test(it.str.trim()); });
+    if (!label) return '';
+    var colX = label.x;
+    var block = items.filter(function (it) {
+      return Math.abs(it.x - colX) < 40 && it.y < label.y && it.y > label.y - 70 &&
+        !/@|Please\s+remit/i.test(it.str);
+    });
+    block.sort(function (a, b) { return b.y - a.y; });
+    var out = [];
+    for (var i = 0; i < block.length; i++) {
+      var s = block[i].str.replace(/\s+/g, ' ').trim();
+      if (!s) continue;
+      out.push(s);
+      if (/\b[A-Z]{2}\s*\d{5}(?:-\d{4})?\b/.test(s)) break; // stop after city/state/zip
+    }
+    return out.join(', ');
   }
 
   function readFileAsArrayBuffer(file) {
@@ -1197,6 +1240,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               inv.warnings = inv.warnings.filter(function (w) { return w !== 'Ship-To number not found'; });
               if (!inv.shipTo) inv.warnings.push('Ship-To number not found');
             }
+            // Column-aware remit/mailing address wins when found.
+            if (res.remit) inv.remitAddress = res.remit;
             parsed.push(inv);
           })
           .catch(function () { parsed.push(errorInvoice(file.name)); });

@@ -92,6 +92,9 @@
     var mEnt = t.match(/(CARDINAL\s+HEALTH[^\n]*?LLC[^\n]*)/i);
     if (mEnt) out.cardinalEntity = clean(mEnt[1]);
 
+    // -- Vendor mailing (remit-to) address from the REMITTANCE block --
+    out.remitAddress = extractRemit(t);
+
     // -- Ship-To number + name/address block --
     var ship = extractShipTo(t, flat);
     out.shipTo = ship.number;
@@ -124,6 +127,21 @@
     var mNet = flat.match(/NET\s+AMOUNT\s*\$?\s*([\d,]+\.\d{2})/i);
     if (mNet) return parseAmount(mNet[1]);
     return NaN;
+  }
+
+  // The vendor's pay-to (mailing) address, from the invoice's REMITTANCE
+  // block — e.g. "CARDINAL HEALTH 110, LLC, PO Box 56412, Los Angeles CA
+  // 90074-6412". This is the "mailing address" for the bill (whom you pay),
+  // as opposed to the ship-to/delivery store address.
+  function extractRemit(t) {
+    t = String(t || '').replace(/\r/g, '');
+    var m = t.match(/REMITTANCE\s*([\s\S]*?)(?:Please\s+remit|SUB\s+TOTAL|FOR\s+SDS|IN\s+THE\s+ABSENCE)/i);
+    var blk = m ? m[1] : t;
+    var company = (blk.match(/(CARDINAL\s+HEALTH[^\n]*?LLC)/i) || [])[1];
+    var po = (blk.match(/P\.?\s*O\.?\s*Box\s*\d+/i) || [])[0];
+    var csz = (blk.match(/([A-Za-z .]+?,?\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?)/) || [])[1];
+    var parts = [company, po, csz].filter(Boolean).map(clean);
+    return parts.join(', ');
   }
 
   // Cardinal ship-to numbers are 9–11 digit account ids that print right
@@ -328,8 +346,9 @@
 
       // Description = the store name; prefer the invoice's, fall back to GL.
       var description = inv.shipToName || (gl && gl.name) || '';
-      // Mailing address = ship-to store address (invoice first, else GL).
-      var mailing = inv.shipToAddress || (gl && gl.address) || '';
+      // Mailing address = the vendor's pay-to (remit) address from the bill;
+      // fall back to the ship-to/GL address only if the remit block is missing.
+      var mailing = inv.remitAddress || inv.shipToAddress || (gl && gl.address) || '';
       // Memo = the ship-to reference, matching how the GL records it.
       var memo = (inv.shipTo ? inv.shipTo + ' ' : '') + (inv.shipToName || (gl && gl.name) || '');
       memo = clean(memo);
