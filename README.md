@@ -60,6 +60,14 @@ no financial data ever leaves the user's machine.
 Formatting: navy `#1F3864` header, white bold Arial, alternating `#D9E1F2` fills,
 thin borders, frozen header row, gridlines off, Arial 10 body, `#,##0.00` amounts.
 
+## Offline single-file version
+
+`Bank-Deposit-QBO-Import.html` is a **standalone copy of the whole app in one file**
+— the CSS, both libraries, and all app logic are inlined. Download it, double-click
+to open in any browser, and it works with **no internet and no server**. Ideal for
+running locally or emailing to a colleague. (It's generated from the same source in
+`assets/`; regenerate it if you change those files.)
+
 ## Deploy
 
 It's a static site — host the folder anywhere:
