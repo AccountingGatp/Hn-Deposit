@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bank Deposit → QBO Import Sheet | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='bold' fill='white' text-anchor='middle'%3E%24%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn a bank deposits export into a QuickBooks Online import workbook with built-in reconciliation. Runs entirely in your browser." />
+  <style>
+:root {
+  --navy: #1F3864;
+  --navy-2: #2b4a80;
+  --band: #D9E1F2;
+  --band-soft: #eef2fb;
+  --ink: #1c2434;
+  --muted: #5b6577;
+  --line: #d7deea;
+  --ok: #1a7f45;
+  --warn: #c0392b;
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(16,32,64,.08), 0 8px 24px rgba(16,32,64,.06);
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Arial, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 80px; }
+
+/* Header */
+.topbar {
+  background: linear-gradient(120deg, var(--navy) 0%, var(--navy-2) 100%);
+  color: #fff;
+  padding: 26px 0 30px;
+  box-shadow: var(--shadow);
+}
+.topbar .wrap { padding-bottom: 0; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand .logo {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: rgba(255,255,255,.14); display: grid; place-items: center;
+  font-weight: 700; font-size: 18px; letter-spacing: .5px;
+}
+.brand h1 { font-size: 22px; margin: 0; font-weight: 700; }
+.brand p { margin: 2px 0 0; color: #c9d5ee; font-size: 13px; }
+.privacy {
+  margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.12); color: #eaf0fb; font-size: 12.5px;
+  padding: 7px 12px; border-radius: 999px;
+}
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px 22px; margin-top: 22px;
+}
+.card > h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--navy); margin: 0 0 4px; display: flex; align-items: center; gap: 10px;
+}
+.step-n {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none;
+}
+.card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px 34px; }
+
+/* Dropzones */
+.drops { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px){ .drops { grid-template-columns: 1fr; } .grid-params{ grid-template-columns:1fr !important;} }
+.drop {
+  border: 1.5px dashed #b9c4dc; border-radius: 10px; padding: 20px; text-align: center;
+  background: var(--band-soft); cursor: pointer; transition: .15s; position: relative;
+}
+.drop:hover, .drop.dragover { border-color: var(--navy); background: #e6ecf9; }
+.drop .ico { font-size: 26px; }
+.drop .t { font-weight: 700; margin-top: 6px; }
+.drop .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.drop .file { margin-top: 10px; font-size: 13px; color: var(--ok); font-weight: 700; word-break: break-all; }
+.drop input[type=file]{ display: none; }
+
+/* Params */
+.grid-params { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.field input:focus, .field select:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+.field .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* Buttons */
+.btn {
+  appearance: none; border: none; border-radius: 9px; padding: 12px 20px;
+  font-size: 14.5px; font-weight: 700; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 9px; transition: .15s;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-2); }
+.btn-primary:disabled { background: #9aa7c2; cursor: not-allowed; }
+.btn-ghost { background: #eef2fb; color: var(--navy); }
+.btn-ghost:hover { background: #e0e7f7; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-ok:hover { filter: brightness(.94); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
+/* Summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 720px){ .tiles { grid-template-columns: repeat(2,1fr);} }
+.tile { background: var(--band-soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.tile .v { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+.tile.good .v { color: var(--ok); }
+.tile.warnv .v { color: var(--warn); }
+
+.badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; }
+.badge.ok { background:#e3f5ea; color: var(--ok); }
+.badge.bad { background:#fdeaea; color: var(--warn); }
+
+/* Tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.data th {
+  background: var(--navy); color: #fff; text-align: left; padding: 9px 11px; font-weight: 700;
+  white-space: nowrap; position: sticky; top: 0;
+}
+table.data td { padding: 7px 11px; border-bottom: 1px solid #eaeef6; vertical-align: top; }
+table.data tbody tr:nth-child(even) td, table.data tbody tr:nth-child(even) td { background: #f7f9fd; }
+table.data td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data tr.needs td { background: #fff7ed !important; }
+table.data select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px; max-width: 240px; }
+table.data select.unset { border-color: var(--warn); background: #fff3f3; }
+.reason { color: var(--muted); font-size: 12.5px; max-width: 520px; }
+
+.section-title { font-size: 14px; font-weight: 800; color: var(--navy); margin: 22px 0 0; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.err { background:#fdeaea; color: var(--warn); border:1px solid #f3c2c2; padding:10px 14px; border-radius:8px; margin-top:14px; font-size:13.5px;}
+.assump { background: var(--band-soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-top:14px; font-size:13px; }
+.assump ul { margin:6px 0 0; padding-left: 20px; }
+.footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
+.footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+.footer a { color: var(--navy); }
+
+/* File chips (multi-invoice upload) */
+.chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; background: #eef2fb;
+  border: 1px solid var(--line); color: var(--navy); font-size: 12.5px; font-weight: 600;
+  padding: 5px 10px; border-radius: 999px; word-break: break-all;
+}
+.chip .rm { color: var(--warn); text-decoration: none; font-weight: 700; }
+.chip .rm:hover { color: #8a1f16; }
+
+/* Inline editable cells in the review table */
+table.data input.editin {
+  width: 100%; min-width: 120px; padding: 5px 7px; border: 1px solid var(--line);
+  border-radius: 6px; font-size: 12.5px; font-family: inherit; background: #fff; color: var(--ink);
+}
+table.data input.editin.unset { border-color: var(--warn); background: #fff3f3; }
+.okmark { color: var(--ok); font-weight: 800; }
+
+/* Secondary nav link in header */
+.topnav { margin-top: 14px; }
+.topnav a {
+  color: #eaf0fb; font-size: 12.5px; text-decoration: none; background: rgba(255,255,255,.12);
+  padding: 6px 12px; border-radius: 999px;
+}
+.topnav a:hover { background: rgba(255,255,255,.2); }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Bank Deposit → QBO Import Sheet</h1>
+          <p>Upload a bank deposits export + your Customers list → get a QuickBooks-ready import workbook with reconciliation.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+      <div class="topnav"><a href="index.html">↗ Cardinal Bills → QBO Import tool</a></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: files -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your two files</h2>
+      <p class="hint">Bank export must have columns <b>Posted Date</b>, <b>Full description</b>, <b>Amount</b>. Customers list must have a <b>Name</b> column (your QuickBooks customer master).</p>
+      <div class="drops">
+        <label class="drop" id="dropBank">
+          <div class="ico">🏦</div>
+          <div class="t">Bank transactions</div>
+          <div class="s">.csv, .xls or .xlsx</div>
+          <div class="file" id="bankFileName"></div>
+          <input type="file" id="bankInput" accept=".csv,.xls,.xlsx,text/csv" />
+        </label>
+        <label class="drop" id="dropCust">
+          <div class="ico">👥</div>
+          <div class="t">Customers list</div>
+          <div class="s">.xls or .xlsx (QuickBooks export)</div>
+          <div class="file" id="custFileName"></div>
+          <input type="file" id="custInput" accept=".xls,.xlsx" />
+        </label>
+      </div>
+    </section>
+
+    <!-- STEP 2: parameters -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Set the import parameters</h2>
+      <p class="hint">These are the same for every row of the import sheet.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="startSNo">Starting SNo.</label>
+          <input type="number" id="startSNo" value="1" min="0" step="1" />
+          <div class="sub">First serial number; increments by 1 per row.</div>
+        </div>
+        <div class="field">
+          <label for="accounts">Accounts</label>
+          <input type="text" id="accounts" value="Undeposited Funds" />
+          <div class="sub">e.g. Undeposited Funds</div>
+        </div>
+        <div class="field">
+          <label for="klass">Class</label>
+          <input type="text" id="klass" placeholder="e.g. Corporate" />
+          <div class="sub">Leave blank if you don't use classes.</div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file name prefix</label>
+          <input type="text" id="client" value="Client" />
+          <div class="sub">Used in the output file name.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare import sheet</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload both files to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Check the reconciliation, assign any unmatched customers, then download your workbook.</p>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="assump hidden" id="assumpBox"></div>
+
+      <h3 class="section-title">Reconciliation</h3>
+      <div class="tablewrap"><table class="data" id="reconTable"></table></div>
+
+      <h3 class="section-title">QBO Import — <span id="procCount"></span> rows
+        <span class="muted" style="font-weight:400;">(assign any ⚠ rows below)</span></h3>
+      <div class="tablewrap"><table class="data" id="procTable"></table></div>
+
+      <h3 class="section-title">Not Processed — <span id="npCount"></span> rows</h3>
+      <div class="tablewrap"><table class="data" id="npTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download QBO Import workbook (.xlsx)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Bank Deposit → QBO Import · Runs offline in your browser ·
+      Output: <code>&lt;Client&gt;_QBO_Deposit_Import_&lt;range&gt;.xlsx</code>
+    </div>
+  </main>
+
+<!-- Heavy libraries from CDN (browser fetches these directly) -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<!-- App logic (inlined) -->
+<script>
+/*
+ * core.js — Bank Deposit → QBO Import core logic (DOM-free, testable in Node & browser)
+ *
+ * Implements the GATP SOP "Bank Deposit to QBO Import Sheet (with Reconciliation)".
+ * No DOM, no I/O. Pure functions so the same logic runs in the browser and under Node
+ * for unit tests.
+ */
+(function (root) {
+  'use strict';
+
+  // ---- Amount parsing -------------------------------------------------------
+  // Handles: "$7,966.40 ", "($29,800.00)", "$699.34 ", "-1234.5", "1,234.00-"
+  function parseAmount(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    let s = String(raw).trim();
+    if (s === '') return NaN;
+    let neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    s = s.replace(/[$,\s]/g, '');
+    if (s.endsWith('-')) { neg = true; s = s.slice(0, -1); }
+    if (s.startsWith('-')) { neg = true; s = s.slice(1); }
+    if (s === '' || isNaN(Number(s))) return NaN;
+    const n = Number(s);
+    return neg ? -n : n;
+  }
+
+  // ---- TRN extraction -------------------------------------------------------
+  // "first number after TRN*1* and before the next *"
+  // e.g. ...TRN*1*321784050*7530078070 -> "321784050"
+  function extractTRN(desc) {
+    if (!desc) return null;
+    const m = String(desc).match(/TRN\*1\*(\d+)\*/i);
+    return m ? m[1] : null;
+  }
+
+  // ---- Default customer mapping rules --------------------------------------
+  // Each rule: { pattern: RegExp, name: <exact customer name>, note: <why> }
+  // First match wins. More specific rules first.
+  function defaultRules() {
+    return [
+      { pattern: /FEP\s*Postal/i,        name: 'Fep Postal',       note: 'CFMI FEP Postal → Fep Postal' },
+      { pattern: /FEP\s*Non-?Pos/i,      name: 'FEDERAL EMPLOYEE',  note: 'CFMI/CFBC FEP Non-Pos → FEDERAL EMPLOYEE' },
+      { pattern: /Wellpoint/i,           name: 'Wellpoint',         note: 'Wellpoint MD5C → Wellpoint' },
+      { pattern: /36\s*TREAS/i,          name: '36 TREAS',          note: '36 TREAS → 36 TREAS' },
+      { pattern: /CAREFIRST|GHMSI|CFMI|CFBC/i, name: 'BCBS',        note: 'CareFirst (GHMSI/CFMI/CFBC/OF MD/BLUECH/ADVANT/MEDGAP/plain GHMSI) → BCBS (CareFirst BlueCross BlueShield)' },
+    ];
+  }
+
+  // Normalise a string for loose token matching.
+  function norm(s) {
+    return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  // Try to resolve a customer from the description.
+  // Returns { name, note, matched:true } or { name:null, note, matched:false }.
+  function resolveCustomer(desc, customerNames, rules) {
+    const names = customerNames || [];
+    const nameSet = new Set(names.map((n) => n.toLowerCase()));
+
+    // 1) explicit rules (only accept if the target exists in the customer list)
+    for (const r of rules) {
+      if (r.pattern.test(desc)) {
+        if (nameSet.has(r.name.toLowerCase())) {
+          const exact = names.find((n) => n.toLowerCase() === r.name.toLowerCase());
+          return { name: exact, note: r.note, matched: true, rule: true };
+        }
+        // rule matched but target not on list — surface it, still flag for review
+        return { name: null, note: r.note + ' (target "' + r.name + '" not found in Customers list)', matched: false, rule: true };
+      }
+    }
+
+    // 2) generic: longest customer name whose normalised form appears in the memo
+    const nd = norm(desc);
+    let best = null;
+    for (const n of names) {
+      const nn = norm(n);
+      if (nn.length >= 4 && nd.indexOf(nn) !== -1) {
+        if (!best || nn.length > norm(best).length) best = n;
+      }
+    }
+    if (best) return { name: best, note: 'Matched by name found in bank memo', matched: true, rule: false };
+
+    return { name: null, note: 'Payer not recognised — needs manual customer selection', matched: false, rule: false };
+  }
+
+  // ---- Reason text for excluded lines --------------------------------------
+  function reasonFor(row) {
+    if (row.amount < 0) {
+      const acct = (String(row.description).match(/\*{2,}(\d+)/) || [])[1];
+      return 'This is a debit (money out)' + (/transfer/i.test(row.description)
+          ? ', a bank transfer out' + (acct ? ' to account ' + acct : '') : '') +
+        '. We only process the deposit (money-in) side, so this line is not part of the ' +
+        'QBO import. It also has no TRN reference number.';
+    }
+    // positive but no TRN
+    return 'This is a deposit (money in), but the bank memo has no TRN reference number ' +
+      '(pattern TRN*1*<number>*). Without a TRN we cannot tie it to a claim, so it needs ' +
+      'manual review / entry before import.';
+  }
+
+  // ---- Main processing ------------------------------------------------------
+  // bankRows: [{ date, description, amountRaw }]  (already split from CSV)
+  // customerNames: array of strings (the "Name" column)
+  // opts: { startSNo, accounts, klass, rules }
+  function process(bankRows, customerNames, opts) {
+    const rules = opts.rules || defaultRules();
+    const start = parseInt(opts.startSNo, 10);
+    const processed = [];
+    const notProcessed = [];
+    const assumptions = new Map(); // note -> count
+
+    let sno = start;
+    for (const raw of bankRows) {
+      const amount = parseAmount(raw.amountRaw);
+      const desc = raw.description || '';
+      const trn = extractTRN(desc);
+      const isDeposit = !isNaN(amount) && amount > 0;
+
+      if (isDeposit && trn) {
+        const res = resolveCustomer(desc, customerNames, rules);
+        if (res.rule && res.note) assumptions.set(res.note, (assumptions.get(res.note) || 0) + 1);
+        processed.push({
+          sno: sno++,
+          date: raw.date,
+          customer: res.name,       // may be null -> needs review
+          matched: res.matched,
+          description: trn,          // TRN number (text)
+          amount: amount,
+          memo: trn,
+          bankDescription: desc,
+        });
+      } else {
+        const rowObj = { date: raw.date, description: desc, amount: isNaN(amount) ? 0 : amount };
+        rowObj.reason = reasonFor(rowObj);
+        notProcessed.push(rowObj);
+      }
+    }
+
+    return {
+      processed: processed,
+      notProcessed: notProcessed,
+      assumptions: Array.from(assumptions.entries()).map(([note, count]) => ({ note, count })),
+    };
+  }
+
+  // ---- Date range helper ----------------------------------------------------
+  function dateRange(bankRows) {
+    const ds = bankRows
+      .map((r) => parseUSDate(r.date))
+      .filter((d) => d)
+      .sort((a, b) => a - b);
+    if (!ds.length) return { min: null, max: null, label: '' };
+    const fmt = (d) => (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+    return { min: ds[0], max: ds[ds.length - 1], label: fmt(ds[0]) + ' to ' + fmt(ds[ds.length - 1]) };
+  }
+
+  function parseUSDate(s) {
+    if (!s) return null;
+    const m = String(s).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (!m) return null;
+    let [, mo, da, yr] = m;
+    yr = yr.length === 2 ? '20' + yr : yr;
+    return new Date(Number(yr), Number(mo) - 1, Number(da));
+  }
+
+  // ---- Customer-wise counts (summary) --------------------------------------
+  function customerCounts(processed) {
+    const map = new Map();
+    for (const r of processed) {
+      const key = r.customer || '(unassigned)';
+      if (!map.has(key)) map.set(key, { count: 0, amount: 0 });
+      const e = map.get(key);
+      e.count += 1;
+      e.amount += r.amount;
+    }
+    return Array.from(map.entries())
+      .map(([customer, v]) => ({ customer, count: v.count, amount: v.amount }))
+      .sort((a, b) => b.amount - a.amount);
+  }
+
+  const api = {
+    parseAmount, extractTRN, defaultRules, resolveCustomer, reasonFor,
+    process, dateRange, parseUSDate, customerCounts, norm,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.BDCore = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/*
+ * xlsx-build.js — builds the styled 3-sheet QBO Import workbook with ExcelJS.
+ * DOM-free. Takes the ExcelJS constructor as an argument so the same code runs
+ * in the browser (vendored ExcelJS) and under Node (npm exceljs) for tests.
+ */
+(function (root) {
+  'use strict';
+
+  const NAVY = 'FF1F3864';
+  const ALT = 'FFD9E1F2';
+  const WHITE = 'FFFFFFFF';
+
+  function thin() {
+    return {
+      top: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      left: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      right: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+    };
+  }
+
+  function styleHeader(ws, rowNum, ncols) {
+    const row = ws.getRow(rowNum);
+    for (let c = 1; c <= ncols; c++) {
+      const cell = row.getCell(c);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: WHITE } };
+      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      cell.border = thin();
+    }
+    row.height = 20;
+  }
+
+  function styleBody(ws, firstDataRow, lastDataRow, ncols) {
+    for (let r = firstDataRow; r <= lastDataRow; r++) {
+      const row = ws.getRow(r);
+      const alt = (r - firstDataRow) % 2 === 1;
+      for (let c = 1; c <= ncols; c++) {
+        const cell = row.getCell(c);
+        cell.font = { name: 'Arial', size: 10 };
+        cell.border = thin();
+        if (alt) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ALT } };
+        cell.alignment = Object.assign({ vertical: 'middle' }, cell.alignment);
+      }
+    }
+  }
+
+  function buildWorkbook(ExcelJS, data, opts) {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'GATP Bank Deposit → QBO Import';
+    wb.created = new Date(2026, 0, 1); // fixed for reproducibility
+
+    const processed = data.processed;
+    const notProcessed = data.notProcessed;
+    const N = processed.length;
+    const M = notProcessed.length;
+
+    // ---------------- Sheet 1: QBO Import ----------------
+    const s1 = wb.addWorksheet('QBO Import', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
+    });
+    const h1 = ['SNo.', 'Date', 'Customer name', 'Accounts', 'Description', 'Amount', 'Memo', 'Class'];
+    s1.addRow(h1);
+    s1.columns = [
+      { width: 8 }, { width: 12 }, { width: 26 }, { width: 20 },
+      { width: 16 }, { width: 14 }, { width: 16 }, { width: 14 },
+    ];
+
+    processed.forEach((p) => {
+      const row = s1.addRow([
+        p.sno, p.date, p.customer || '', opts.accounts,
+        p.description, p.amount, p.memo, opts.klass,
+      ]);
+      row.getCell(5).numFmt = '@';        // Description as TEXT
+      row.getCell(5).value = String(p.description);
+      row.getCell(6).numFmt = '#,##0.00'; // Amount
+      row.getCell(7).numFmt = '@';        // Memo as TEXT
+      row.getCell(7).value = String(p.memo);
+      if (!p.customer) {
+        row.getCell(3).font = { name: 'Arial', size: 10, color: { argb: 'FFC00000' } };
+        row.getCell(3).value = '⚠ SELECT CUSTOMER';
+      }
+    });
+
+    // Total row (formula, never hardcoded)
+    const totalRowNum = N + 2;
+    const tRow = s1.getRow(totalRowNum);
+    tRow.getCell(5).value = 'TOTAL';
+    tRow.getCell(5).font = { name: 'Arial', size: 10, bold: true };
+    if (N >= 1) {
+      tRow.getCell(6).value = { formula: `SUM(F2:F${N + 1})` };
+    } else {
+      tRow.getCell(6).value = 0;
+    }
+    tRow.getCell(6).numFmt = '#,##0.00';
+    tRow.getCell(6).font = { name: 'Arial', size: 10, bold: true };
+    tRow.getCell(6).border = { top: { style: 'double' }, bottom: { style: 'double' } };
+
+    styleHeader(s1, 1, 8);
+    if (N >= 1) styleBody(s1, 2, N + 1, 8);
+
+    // Mapping-assumptions note on the Customer name header
+    if (data.assumptions && data.assumptions.length) {
+      const noteText = 'Customer-mapping logic applied:\n' +
+        data.assumptions.map((a) => `• (${a.count}) ${a.note}`).join('\n') +
+        '\n\nNames are chosen only from the Customers list. Rows marked ' +
+        '"SELECT CUSTOMER" need a manual pick.';
+      s1.getCell('C1').note = { texts: [{ text: noteText }], margins: { insetmode: 'auto' } };
+    }
+
+    // ---------------- Sheet 2: Not Processed ----------------
+    const s2 = wb.addWorksheet('Not Processed', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
+    });
+    s2.addRow(['Date', 'Bank Description', 'Amount', 'Reason']);
+    s2.columns = [{ width: 12 }, { width: 60 }, { width: 14 }, { width: 70 }];
+    notProcessed.forEach((n) => {
+      const row = s2.addRow([n.date, n.description, n.amount, n.reason]);
+      row.getCell(3).numFmt = '#,##0.00';
+      row.getCell(4).alignment = { wrapText: true, vertical: 'top' };
+      row.getCell(4).note = { texts: [{ text: n.reason }] };
+    });
+    styleHeader(s2, 1, 4);
+    if (M >= 1) styleBody(s2, 2, M + 1, 4);
+
+    // ---------------- Sheet 3: Reconciliation ----------------
+    const s3 = wb.addWorksheet('Reconciliation', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
+    });
+    s3.addRow(['Particulars', 'Count', 'Amount']);
+    s3.columns = [{ width: 58 }, { width: 12 }, { width: 16 }];
+
+    const qEnd = Math.max(N + 1, 2);
+    const npEnd = Math.max(M + 1, 2);
+    const QA = `'QBO Import'!A2:A${qEnd}`;
+    const QF = `'QBO Import'!F${totalRowNum}`;
+    const NA = `'Not Processed'!A2:A${npEnd}`;
+    const NC = `'Not Processed'!C2:C${npEnd}`;
+
+    const recRows = [
+      [`Total transactions in bank file (${data.dateLabel || 'range'})`,
+        { formula: `COUNT(${QA})+COUNTA(${NA})` },
+        { formula: `${QF}+SUM(${NC})` }],
+      ['Processed — deposits with TRN number',
+        { formula: `COUNT(${QA})` },
+        { formula: `${QF}` }],
+      ['Left / not processed',
+        { formula: `COUNTA(${NA})` },
+        { formula: `SUM(${NC})` }],
+      ['   of which: debits / transfers out',
+        { formula: `COUNTIF(${NC},"<0")` },
+        { formula: `SUMIF(${NC},"<0")` }],
+      ['   of which: deposits without TRN — manual entry needed',
+        { formula: `COUNTIF(${NC},">0")` },
+        { formula: `SUMIF(${NC},">0")` }],
+      ['Check: Processed + Left = Bank file total',
+        { formula: `IF(B3+B4-B2=0,"OK","MISMATCH")` },
+        { formula: `IF(ROUND(C3+C4-C2,2)=0,"OK","MISMATCH")` }],
+    ];
+    recRows.forEach((r) => {
+      const row = s3.addRow(r);
+      row.getCell(3).numFmt = '#,##0.00';
+    });
+    styleHeader(s3, 1, 3);
+    styleBody(s3, 2, 1 + recRows.length, 3);
+    // Emphasise the check row
+    const checkRow = s3.getRow(1 + recRows.length);
+    [1, 2, 3].forEach((c) => { checkRow.getCell(c).font = { name: 'Arial', size: 10, bold: true }; });
+
+    return wb;
+  }
+
+  const api = { buildWorkbook };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.BDXlsx = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/* app.js — UI controller. Ties the DOM to BDCore (logic) and BDXlsx (workbook). */
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    bankRows: null,     // [{date, description, amountRaw}]
+    bankName: '',
+    customers: null,    // [names]
+    custName: '',
+    result: null,       // BDCore.process output
+    dateLabel: '',
+    fmt2: (n) => (isNaN(n) ? '' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })),
+  };
+
+  // ---------- CSV parsing (RFC-4180-ish) ----------
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = '', i = 0, q = false;
+    while (i < text.length) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          q = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"') { q = true; i++; continue; }
+      if (c === ',') { row.push(field); field = ''; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += c; i++;
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows.filter((r) => r.some((v) => String(v).trim() !== ''));
+  }
+
+  function findCol(headers, candidates) {
+    const H = headers.map((h) => String(h).trim().toLowerCase());
+    for (const cand of candidates) {
+      const idx = H.findIndex((h) => h === cand);
+      if (idx !== -1) return idx;
+    }
+    for (const cand of candidates) {
+      const idx = H.findIndex((h) => h.indexOf(cand) !== -1);
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  function rowsToBank(matrix) {
+    if (!matrix.length) throw new Error('The bank file appears to be empty.');
+    const headers = matrix[0];
+    const di = findCol(headers, ['posted date', 'date']);
+    const desci = findCol(headers, ['full description', 'description', 'memo', 'details']);
+    const ai = findCol(headers, ['amount', 'value']);
+    if (di === -1 || desci === -1 || ai === -1) {
+      throw new Error('Could not find the required columns. Expected headers like "Posted Date", "Full description", "Amount". Found: ' + headers.join(', '));
+    }
+    const out = [];
+    for (let r = 1; r < matrix.length; r++) {
+      const row = matrix[r];
+      const date = (row[di] ?? '').toString().trim();
+      const description = (row[desci] ?? '').toString().trim();
+      const amountRaw = (row[ai] ?? '').toString().trim();
+      if (date === '' && description === '' && amountRaw === '') continue;
+      out.push({ date, description, amountRaw });
+    }
+    return out;
+  }
+
+  function sheetToMatrix(file, cb, onErr) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+        cb(matrix.filter((r) => r.some((v) => String(v).trim() !== '')));
+      } catch (err) { onErr(err); }
+    };
+    reader.onerror = () => onErr(new Error('Could not read the file.'));
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ---------- File handlers ----------
+  function handleBank(file) {
+    state.bankName = file.name;
+    $('bankFileName').textContent = '✓ ' + file.name;
+    const ext = file.name.split('.').pop().toLowerCase();
+    const done = (matrix) => {
+      try { state.bankRows = rowsToBank(matrix); showErr(''); }
+      catch (e) { state.bankRows = null; showErr(e.message); }
+      refreshReady();
+    };
+    if (ext === 'csv') {
+      const reader = new FileReader();
+      reader.onload = (e) => done(parseCSV(e.target.result));
+      reader.onerror = () => showErr('Could not read the bank CSV.');
+      reader.readAsText(file);
+    } else {
+      sheetToMatrix(file, done, (e) => { showErr(e.message); });
+    }
+  }
+
+  function handleCust(file) {
+    state.custName = file.name;
+    $('custFileName').textContent = '✓ ' + file.name;
+    sheetToMatrix(file, (matrix) => {
+      try {
+        if (!matrix.length) throw new Error('Customers file is empty.');
+        const ni = findCol(matrix[0], ['name', 'customer', 'display name']);
+        const col = ni === -1 ? 0 : ni;
+        const names = [];
+        for (let r = 1; r < matrix.length; r++) {
+          const v = (matrix[r][col] ?? '').toString().trim();
+          if (v) names.push(v);
+        }
+        if (!names.length) throw new Error('No customer names found in the Customers file.');
+        state.customers = names;
+        showErr('');
+      } catch (e) { state.customers = null; showErr(e.message); }
+      refreshReady();
+    }, (e) => { showErr(e.message); });
+  }
+
+  function refreshReady() {
+    const ok = state.bankRows && state.bankRows.length && state.customers && state.customers.length;
+    $('processBtn').disabled = !ok;
+    $('readyHint').textContent = ok
+      ? state.bankRows.length + ' bank rows · ' + state.customers.length + ' customers loaded.'
+      : 'Upload both files to enable.';
+  }
+
+  function showErr(msg) {
+    const box = $('errBox');
+    if (!msg) { box.classList.add('hidden'); box.textContent = ''; return; }
+    box.classList.remove('hidden'); box.textContent = '⚠ ' + msg;
+  }
+
+  // ---------- Process ----------
+  function runProcess() {
+    showErr('');
+    const startSNo = parseInt($('startSNo').value, 10);
+    if (isNaN(startSNo)) { showErr('Please enter a valid Starting SNo.'); return; }
+    const accounts = $('accounts').value.trim();
+    if (!accounts) { showErr('Please enter the Accounts value.'); return; }
+    const klass = $('klass').value.trim();
+
+    const res = BDCore.process(state.bankRows, state.customers, { startSNo, accounts, klass });
+    state.dateLabel = BDCore.dateRange(state.bankRows).label;
+    state.result = res;
+    state.opts = { accounts, klass, client: ($('client').value.trim() || 'Client') };
+
+    renderResults();
+    $('resultsCard').classList.remove('hidden');
+    $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- Rendering ----------
+  function bankNet() {
+    return state.bankRows.reduce((a, b) => a + (BDCore.parseAmount(b.amountRaw) || 0), 0);
+  }
+
+  function renderResults() {
+    const r = state.result;
+    const procTotal = r.processed.reduce((a, b) => a + b.amount, 0);
+    const npTotal = r.notProcessed.reduce((a, b) => a + b.amount, 0);
+    const net = bankNet();
+    const check = Math.abs(procTotal + npTotal - net) < 0.005;
+    const unassigned = r.processed.filter((p) => !p.customer).length;
+
+    // tiles
+    $('tiles').innerHTML = [
+      tile('Rows processed', r.processed.length),
+      tile('Total deposited', '$' + state.fmt2(procTotal), 'good'),
+      tile('Left / not processed', r.notProcessed.length),
+      tile('Reconciles', check ? 'OK' : 'MISMATCH', check ? 'good' : 'warnv'),
+    ].join('');
+
+    // assumptions
+    const ab = $('assumpBox');
+    if (r.assumptions && r.assumptions.length) {
+      ab.classList.remove('hidden');
+      ab.innerHTML = '<b>Customer-mapping assumptions applied</b> (names chosen only from your Customers list):<ul>' +
+        r.assumptions.map((a) => '<li>(' + a.count + ') ' + esc(a.note) + '</li>').join('') + '</ul>';
+    } else { ab.classList.add('hidden'); }
+
+    // reconciliation table
+    const debits = r.notProcessed.filter((n) => n.amount < 0);
+    const depNoTrn = r.notProcessed.filter((n) => n.amount >= 0);
+    const rec = [
+      ['Total transactions in bank file (' + (state.dateLabel || 'range') + ')', state.bankRows.length, net],
+      ['Processed — deposits with TRN number', r.processed.length, procTotal],
+      ['Left / not processed', r.notProcessed.length, npTotal],
+      ['&nbsp;&nbsp;&nbsp;of which: debits / transfers out', debits.length, debits.reduce((a, b) => a + b.amount, 0)],
+      ['&nbsp;&nbsp;&nbsp;of which: deposits without TRN — manual entry', depNoTrn.length, depNoTrn.reduce((a, b) => a + b.amount, 0)],
+    ];
+    let recHtml = '<thead><tr><th>Particulars</th><th class="num">Count</th><th class="num">Amount</th></tr></thead><tbody>';
+    rec.forEach((row) => {
+      recHtml += '<tr><td>' + row[0] + '</td><td class="num">' + row[1] + '</td><td class="num">' + state.fmt2(row[2]) + '</td></tr>';
+    });
+    recHtml += '<tr><td><b>Check: Processed + Left = Bank file total</b></td><td class="num"></td><td class="num"><span class="badge ' +
+      (check ? 'ok">✓ OK' : 'bad">✗ MISMATCH') + '</span></td></tr></tbody>';
+    $('reconTable').innerHTML = recHtml;
+
+    // processed table (with editable customer selects)
+    $('procCount').textContent = r.processed.length;
+    const opts = state.customers.slice().sort((a, b) => a.localeCompare(b));
+    let ph = '<thead><tr><th>SNo.</th><th>Date</th><th>Customer name</th><th>Accounts</th><th>Description (TRN)</th><th class="num">Amount</th><th>Memo</th><th>Class</th></tr></thead><tbody>';
+    r.processed.forEach((p, idx) => {
+      const unset = !p.customer;
+      const sel = '<select data-idx="' + idx + '" class="custSel' + (unset ? ' unset' : '') + '">' +
+        '<option value="">— select —</option>' +
+        opts.map((n) => '<option' + (n === p.customer ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
+        '</select>';
+      ph += '<tr class="' + (unset ? 'needs' : '') + '">' +
+        '<td>' + p.sno + '</td><td>' + esc(p.date) + '</td><td>' + sel + '</td>' +
+        '<td>' + esc(state.opts.accounts) + '</td><td>' + esc(p.description) + '</td>' +
+        '<td class="num">' + state.fmt2(p.amount) + '</td><td>' + esc(p.memo) + '</td>' +
+        '<td>' + esc(state.opts.klass) + '</td></tr>';
+    });
+    ph += '</tbody>';
+    $('procTable').innerHTML = ph;
+    Array.prototype.forEach.call(document.querySelectorAll('.custSel'), (s) => {
+      s.addEventListener('change', function () {
+        const i = parseInt(this.getAttribute('data-idx'), 10);
+        state.result.processed[i].customer = this.value || null;
+        state.result.processed[i].matched = !!this.value;
+        this.classList.toggle('unset', !this.value);
+        this.closest('tr').classList.toggle('needs', !this.value);
+        updateDlBadge();
+      });
+    });
+
+    // not processed table
+    $('npCount').textContent = r.notProcessed.length;
+    let nh = '<thead><tr><th>Date</th><th>Bank Description</th><th class="num">Amount</th><th>Reason</th></tr></thead><tbody>';
+    r.notProcessed.forEach((n) => {
+      nh += '<tr><td>' + esc(n.date) + '</td><td>' + esc(n.description) + '</td>' +
+        '<td class="num">' + state.fmt2(n.amount) + '</td><td class="reason">' + esc(n.reason) + '</td></tr>';
+    });
+    nh += '</tbody>';
+    $('npTable').innerHTML = nh;
+
+    updateDlBadge();
+  }
+
+  function updateDlBadge() {
+    const left = state.result.processed.filter((p) => !p.customer).length;
+    const b = $('dlBadge');
+    if (left > 0) { b.className = 'badge bad'; b.textContent = left + ' row(s) still need a customer'; }
+    else { b.className = 'badge ok'; b.textContent = '✓ All rows have a customer'; }
+  }
+
+  function tile(k, v, cls) {
+    return '<div class="tile ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- Download ----------
+  async function download() {
+    try {
+      const r = state.result;
+      const wb = BDXlsx.buildWorkbook(ExcelJS, {
+        processed: r.processed, notProcessed: r.notProcessed,
+        assumptions: r.assumptions, dateLabel: state.dateLabel,
+      }, state.opts);
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const range = (state.dateLabel || '').replace(/\//g, '-').replace(/\s+/g, '');
+      const name = (state.opts.client || 'Client').replace(/[^\w\-]+/g, '_') +
+        '_QBO_Deposit_Import_' + (range || 'export') + '.xlsx';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    } catch (e) {
+      showErr('Could not build the workbook: ' + e.message);
+    }
+  }
+
+  // ---------- Wire up ----------
+  function wireDrop(dropId, inputId, handler) {
+    const drop = $(dropId), input = $(inputId);
+    input.addEventListener('change', (e) => { if (e.target.files[0]) handler(e.target.files[0]); });
+    ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('dragover'); }));
+    drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    wireDrop('dropBank', 'bankInput', handleBank);
+    wireDrop('dropCust', 'custInput', handleCust);
+    $('processBtn').addEventListener('click', runProcess);
+    $('downloadBtn').addEventListener('click', download);
+  });
+})();
+
+</script>
+</body>
+</html>

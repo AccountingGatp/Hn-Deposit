@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cardinal Bills → QBO Import | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3ERx%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Turn Cardinal Health invoice PDFs + a General Ledger into a QuickBooks Online bill-import file. Runs entirely in your browser." />
+  <style>
+:root {
+  --navy: #1F3864;
+  --navy-2: #2b4a80;
+  --band: #D9E1F2;
+  --band-soft: #eef2fb;
+  --ink: #1c2434;
+  --muted: #5b6577;
+  --line: #d7deea;
+  --ok: #1a7f45;
+  --warn: #c0392b;
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(16,32,64,.08), 0 8px 24px rgba(16,32,64,.06);
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Arial, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 80px; }
+
+/* Header */
+.topbar {
+  background: linear-gradient(120deg, var(--navy) 0%, var(--navy-2) 100%);
+  color: #fff;
+  padding: 26px 0 30px;
+  box-shadow: var(--shadow);
+}
+.topbar .wrap { padding-bottom: 0; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand .logo {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: rgba(255,255,255,.14); display: grid; place-items: center;
+  font-weight: 700; font-size: 18px; letter-spacing: .5px;
+}
+.brand h1 { font-size: 22px; margin: 0; font-weight: 700; }
+.brand p { margin: 2px 0 0; color: #c9d5ee; font-size: 13px; }
+.privacy {
+  margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.12); color: #eaf0fb; font-size: 12.5px;
+  padding: 7px 12px; border-radius: 999px;
+}
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px 22px; margin-top: 22px;
+}
+.card > h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--navy); margin: 0 0 4px; display: flex; align-items: center; gap: 10px;
+}
+.step-n {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none;
+}
+.card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px 34px; }
+
+/* Dropzones */
+.drops { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px){ .drops { grid-template-columns: 1fr; } .grid-params{ grid-template-columns:1fr !important;} }
+.drop {
+  border: 1.5px dashed #b9c4dc; border-radius: 10px; padding: 20px; text-align: center;
+  background: var(--band-soft); cursor: pointer; transition: .15s; position: relative;
+}
+.drop:hover, .drop.dragover { border-color: var(--navy); background: #e6ecf9; }
+.drop .ico { font-size: 26px; }
+.drop .t { font-weight: 700; margin-top: 6px; }
+.drop .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.drop .file { margin-top: 10px; font-size: 13px; color: var(--ok); font-weight: 700; word-break: break-all; }
+.drop input[type=file]{ display: none; }
+
+/* Params */
+.grid-params { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.field input:focus, .field select:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+.field .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* Buttons */
+.btn {
+  appearance: none; border: none; border-radius: 9px; padding: 12px 20px;
+  font-size: 14.5px; font-weight: 700; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 9px; transition: .15s;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-2); }
+.btn-primary:disabled { background: #9aa7c2; cursor: not-allowed; }
+.btn-ghost { background: #eef2fb; color: var(--navy); }
+.btn-ghost:hover { background: #e0e7f7; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-ok:hover { filter: brightness(.94); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
+/* Summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 720px){ .tiles { grid-template-columns: repeat(2,1fr);} }
+.tile { background: var(--band-soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.tile .v { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+.tile.good .v { color: var(--ok); }
+.tile.warnv .v { color: var(--warn); }
+
+.badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; }
+.badge.ok { background:#e3f5ea; color: var(--ok); }
+.badge.bad { background:#fdeaea; color: var(--warn); }
+
+/* Tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.data th {
+  background: var(--navy); color: #fff; text-align: left; padding: 9px 11px; font-weight: 700;
+  white-space: nowrap; position: sticky; top: 0;
+}
+table.data td { padding: 7px 11px; border-bottom: 1px solid #eaeef6; vertical-align: top; }
+table.data tbody tr:nth-child(even) td, table.data tbody tr:nth-child(even) td { background: #f7f9fd; }
+table.data td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data tr.needs td { background: #fff7ed !important; }
+table.data select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px; max-width: 240px; }
+table.data select.unset { border-color: var(--warn); background: #fff3f3; }
+.reason { color: var(--muted); font-size: 12.5px; max-width: 520px; }
+
+.section-title { font-size: 14px; font-weight: 800; color: var(--navy); margin: 22px 0 0; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.err { background:#fdeaea; color: var(--warn); border:1px solid #f3c2c2; padding:10px 14px; border-radius:8px; margin-top:14px; font-size:13.5px;}
+.assump { background: var(--band-soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-top:14px; font-size:13px; }
+.assump ul { margin:6px 0 0; padding-left: 20px; }
+.footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
+.footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+.footer a { color: var(--navy); }
+
+/* File chips (multi-invoice upload) */
+.chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; background: #eef2fb;
+  border: 1px solid var(--line); color: var(--navy); font-size: 12.5px; font-weight: 600;
+  padding: 5px 10px; border-radius: 999px; word-break: break-all;
+}
+.chip .rm { color: var(--warn); text-decoration: none; font-weight: 700; }
+.chip .rm:hover { color: #8a1f16; }
+
+/* Inline editable cells in the review table */
+table.data input.editin {
+  width: 100%; min-width: 120px; padding: 5px 7px; border: 1px solid var(--line);
+  border-radius: 6px; font-size: 12.5px; font-family: inherit; background: #fff; color: var(--ink);
+}
+table.data input.editin.unset { border-color: var(--warn); background: #fff3f3; }
+.okmark { color: var(--ok); font-weight: 800; }
+
+/* Secondary nav link in header */
+.topnav { margin-top: 14px; }
+.topnav a {
+  color: #eaf0fb; font-size: 12.5px; text-decoration: none; background: rgba(255,255,255,.12);
+  padding: 6px 12px; border-radius: 999px;
+}
+.topnav a:hover { background: rgba(255,255,255,.2); }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Cardinal Bills → QBO Import</h1>
+          <p>Drop in Cardinal Health invoice PDFs + your General Ledger → get a QuickBooks-ready bill-import file.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+      <div class="topnav"><a href="deposit.html">↗ Bank Deposit → QBO Import tool</a></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1: files -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload your files</h2>
+      <p class="hint">Cardinal invoices are read directly from their PDF text. The General Ledger (QuickBooks export) supplies each ship-to's <b>Class</b> and <b>Category</b>.</p>
+      <div class="drops">
+        <label class="drop" id="dropInvoices">
+          <div class="ico">🧾</div>
+          <div class="t">Cardinal invoices</div>
+          <div class="s">one or more .pdf files</div>
+          <input type="file" id="invoiceInput" accept=".pdf,application/pdf" multiple />
+        </label>
+        <label class="drop" id="dropGL">
+          <div class="ico">📒</div>
+          <div class="t">General Ledger</div>
+          <div class="s">.xlsx / .xls / .csv (QuickBooks export)</div>
+          <div class="file" id="glFileName"></div>
+          <input type="file" id="glInput" accept=".csv,.xls,.xlsx" />
+        </label>
+      </div>
+      <div class="chips" id="invoiceList"></div>
+    </section>
+
+    <!-- STEP 2: parameters -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Set the import parameters</h2>
+      <p class="hint">Defaults suit most Cardinal bills — adjust if needed.</p>
+      <div class="grid-params">
+        <div class="field">
+          <label for="vendorName">Vendor name</label>
+          <input type="text" id="vendorName" value="CARDINAL HEALTH" />
+          <div class="sub">Used when the GL doesn't name the vendor. Must match your QBO vendor.</div>
+        </div>
+        <div class="field">
+          <label for="client">Client / file name prefix</label>
+          <input type="text" id="client" value="Sagebrush" />
+          <div class="sub">Used in the output file name.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Prepare import file</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Upload invoices and the General Ledger to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3: results -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Category and Class come from the GL by ship-to. Fix any <b>[REVIEW NEEDED]</b> cell inline, then download.</p>
+
+      <div class="tiles" id="tiles"></div>
+
+      <h3 class="section-title">Bills — <span id="rowCount"></span> row(s)
+        <span class="muted" style="font-weight:400;">(Category / Class are editable)</span></h3>
+      <div class="tablewrap"><table class="data" id="rowsTable"></table></div>
+
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download import workbook (.xlsx)</button>
+        <button class="btn btn-ghost" id="downloadCsvBtn">⬇️ Download .csv</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Cardinal Bills → QBO Import · Runs offline in your browser ·
+      Output columns: <code>vendor name · mailing address · bill date · due date · bill no · category · description · amount · class · memo</code>
+    </div>
+  </main>
+
+<!-- Heavy libraries from CDN (browser fetches these directly) -->
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>window.CARDINAL_PDF_WORKER="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js";</script>
+<!-- App logic (inlined) -->
+<script>
+/*
+ * cardinal-core.js — Cardinal Health bills → QBO Import core logic.
+ *
+ * DOM-free and I/O-free so the exact same functions run in the browser
+ * (vendored pdf.js + SheetJS) and under Node for unit tests.
+ *
+ * Pipeline (mirrors the GATP "Cardinal bills" SOP):
+ *   1. parseInvoiceText(text)  — pull fields out of one Cardinal invoice's text layer
+ *   2. buildGLIndex(matrix)    — index the General Ledger by Ship-To number
+ *   3. assembleRows(invoices, glIndex, opts) — join the two into import rows
+ *
+ * The import template columns (from "bills prompt.xlsx") are, in order:
+ *   vendor name | mailing address | bill date | due date | bill no |
+ *   category | description | amount | class | memo
+ */
+(function (root) {
+  'use strict';
+
+  var REVIEW = '[REVIEW NEEDED]';
+
+  // ----------------------------------------------------------------------- //
+  //  Small helpers
+  // ----------------------------------------------------------------------- //
+
+  function clean(s) {
+    return String(s == null ? '' : s).replace(/[ \t]+/g, ' ').trim();
+  }
+
+  // Parse a US "MM/DD/YYYY" (or M/D/YY) date to a normalised "MM/DD/YYYY".
+  function normDate(s) {
+    if (!s) return '';
+    var m = String(s).trim().match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!m) return String(s).trim();
+    var mo = m[1], da = m[2], yr = m[3];
+    if (yr.length === 2) yr = '20' + yr;
+    return pad2(mo) + '/' + pad2(da) + '/' + yr;
+  }
+  function pad2(n) { n = String(parseInt(n, 10)); return n.length < 2 ? '0' + n : n; }
+
+  // Parse a currency string like "12,172.62" or "0.00 " → Number.
+  function parseAmount(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    var s = String(raw).replace(/[$,\s]/g, '');
+    if (s === '') return NaN;
+    var n = Number(s);
+    return isNaN(n) ? NaN : n;
+  }
+
+  // ----------------------------------------------------------------------- //
+  //  1) Invoice parsing
+  // ----------------------------------------------------------------------- //
+  //
+  // `text` is the extracted text layer of a single Cardinal invoice page
+  // (from pdf.js in the browser, or a fixture in tests). Field labels are
+  // stable across Cardinal invoices; only their reading order wobbles a
+  // little, so every pattern is whitespace-tolerant.
+
+  function parseInvoiceText(text, fileName) {
+    var t = String(text || '').replace(/\r/g, '');
+    var flat = t.replace(/\n/g, ' ');            // single-line view for label/value pairs
+    var out = {
+      fileName: fileName || '',
+      invoiceNo: '',
+      invoiceDate: '',
+      dueDate: '',
+      amount: NaN,
+      shipTo: '',
+      shipToName: '',
+      shipToAddress: '',
+      cardinalEntity: '',
+      warnings: [],
+    };
+
+    // -- Invoice number: the "INVOICE" field (not "INVOICE DATE") --
+    var mInv = flat.match(/\bINVOICE\b(?!\s+DATE)\s*[:#]?\s*(\d{6,})/i);
+    if (!mInv) mInv = flat.match(/INVOICE\s+DATE\s+[\d/]+\s+INVOICE\s+(\d{6,})/i);
+    out.invoiceNo = mInv ? mInv[1] : '';
+
+    // -- Invoice date --
+    var mDate = flat.match(/INVOICE\s+DATE\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i);
+    out.invoiceDate = mDate ? normDate(mDate[1]) : '';
+
+    // -- Due date: "Total Due By" (preferred) or "Due Date" --
+    var mDue = flat.match(/TOTAL\s+DUE\s+BY\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i) ||
+               flat.match(/DUE\s+DATE\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i);
+    out.dueDate = mDue ? normDate(mDue[1]) : '';
+
+    // -- Grand total --
+    out.amount = extractGrandTotal(t, flat);
+
+    // -- Cardinal legal entity (vendor confirmation) --
+    var mEnt = t.match(/(CARDINAL\s+HEALTH[^\n]*?LLC[^\n]*)/i);
+    if (mEnt) out.cardinalEntity = clean(mEnt[1]);
+
+    // -- Vendor mailing (remit-to) address from the REMITTANCE block --
+    out.remitAddress = extractRemit(t);
+
+    // -- Ship-To number + name/address block --
+    var ship = extractShipTo(t, flat);
+    out.shipTo = ship.number;
+    out.shipToName = ship.name;
+    out.shipToAddress = ship.address;
+
+    // -- Sanity warnings (surfaced, never silently dropped) --
+    if (!out.invoiceNo) out.warnings.push('Invoice number not found');
+    if (!out.invoiceDate) out.warnings.push('Invoice date not found');
+    if (!out.dueDate) out.warnings.push('Due date not found');
+    if (isNaN(out.amount)) out.warnings.push('Grand Total not found');
+    if (!out.shipTo) out.warnings.push('Ship-To number not found');
+
+    return out;
+  }
+
+  // The Grand Total sits in the bottom-right totals box. Grab the first
+  // currency value that follows the "GRAND TOTAL" label; fall back to
+  // NET AMOUNT if the label/value got separated in the text layer.
+  function extractGrandTotal(t, flat) {
+    var m = flat.match(/GRAND\s+TOTAL\s*\$?\s*([\d,]+\.\d{2})/i);
+    if (m) return parseAmount(m[1]);
+    // label and number on different lines
+    var idx = t.search(/GRAND\s+TOTAL/i);
+    if (idx !== -1) {
+      var after = t.slice(idx, idx + 80);
+      var m2 = after.match(/([\d,]+\.\d{2})/);
+      if (m2) return parseAmount(m2[1]);
+    }
+    var mNet = flat.match(/NET\s+AMOUNT\s*\$?\s*([\d,]+\.\d{2})/i);
+    if (mNet) return parseAmount(mNet[1]);
+    return NaN;
+  }
+
+  // The vendor's pay-to (mailing) address, from the invoice's REMITTANCE
+  // block — e.g. "CARDINAL HEALTH 110, LLC, PO Box 56412, Los Angeles CA
+  // 90074-6412". This is the "mailing address" for the bill (whom you pay),
+  // as opposed to the ship-to/delivery store address.
+  function extractRemit(t) {
+    t = String(t || '').replace(/\r/g, '');
+    var m = t.match(/REMITTANCE\s*([\s\S]*?)(?:Please\s+remit|SUB\s+TOTAL|FOR\s+SDS|IN\s+THE\s+ABSENCE)/i);
+    var blk = m ? m[1] : t;
+    var company = (blk.match(/(CARDINAL\s+HEALTH[^\n]*?LLC)/i) || [])[1];
+    var po = (blk.match(/P\.?\s*O\.?\s*Box\s*\d+/i) || [])[0];
+    var csz = (blk.match(/([A-Za-z .]+?,?\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?)/) || [])[1];
+    var parts = [company, po, csz].filter(Boolean).map(clean);
+    return parts.join(', ');
+  }
+
+  // Cardinal ship-to numbers are 9–11 digit account ids that print right
+  // next to the "SHIP TO" label — sometimes before it, sometimes after,
+  // and (depending on the PDF text layer) either inline or stacked. Work on
+  // the flattened text so reading order doesn't matter. The name + address
+  // block runs from "SHIP TO" up to "GLN".
+  function extractShipTo(t, flat) {
+    flat = flat || t.replace(/\n/g, ' ');
+    var number = '';
+    // Prefer the number that FOLLOWS the "SHIP TO" label.
+    var mAfter = flat.match(/SHIP\s*TO\s+(\d{9,11})\b/i);
+    if (mAfter) {
+      number = mAfter[1];
+    } else {
+      // Otherwise the nearest number that PRECEDES the label — but never the
+      // bill-to id that can sit just before it (e.g. "BILL TO 350... SHIP TO").
+      var mBefore = flat.match(/(?:^|[^\d])(\d{9,11})\s+SHIP\s*TO\b/i);
+      if (mBefore && !/BILL\s*TO\s*$/i.test(flat.slice(0, mBefore.index + mBefore[0].indexOf(mBefore[1])))) {
+        number = mBefore[1];
+      }
+    }
+
+    // Name + address block: text between "SHIP TO" and "GLN"
+    var name = '', address = '';
+    var mBlock = t.match(/SHIP\s*TO\s*\n([\s\S]*?)\n\s*GLN\b/i);
+    if (mBlock) {
+      var lines = mBlock[1].split('\n')
+        .map(function (l) { return clean(l); })
+        .filter(function (l) { return l !== ''; });
+      // drop a leading pure-number line (the ship-to id inside the block)
+      if (lines.length && /^\d{9,11}$/.test(lines[0])) {
+        if (!number) number = lines[0];
+        lines = lines.slice(1);
+      }
+      if (lines.length) {
+        name = lines[0];
+        address = lines.slice(1).join(', ');
+      }
+    }
+    return { number: number, name: name, address: address };
+  }
+
+  // ----------------------------------------------------------------------- //
+  //  2) General Ledger index (Ship-To → Class / Category / Vendor)
+  // ----------------------------------------------------------------------- //
+  //
+  // `matrix` is the GL as an array-of-arrays (row 0 = first sheet row).
+  // We locate the header row (has "Memo/Description" + "Split"), then walk
+  // the Cardinal rows. Each recorded bill spans two lines that share a
+  // Ship-To number in the memo:
+  //   • the expense line  — Split = the Category/account
+  //   • the A/P line       — carries the Class in the Class column
+  // We tally both per Ship-To and keep the most common of each.
+
+  function buildGLIndex(matrix) {
+    var idx = {};
+    if (!matrix || !matrix.length) return idx;
+
+    var header = findGLHeader(matrix);
+    if (!header) throw new Error(
+      'Could not find the General Ledger header row (expected columns like ' +
+      '"Memo/Description", "Split", "Class").');
+
+    var col = header.cols;
+    for (var r = header.row + 1; r < matrix.length; r++) {
+      var row = matrix[r] || [];
+      var name = clean(col.name != null ? row[col.name] : '');
+      var memo = String(row[col.memo] != null ? row[col.memo] : '');
+      var split = clean(col.split != null ? row[col.split] : '');
+      var klass = clean(col.klass != null ? row[col.klass] : '');
+      if (!memo) continue;
+      // Only consider Cardinal vendor rows (ties the ship-to memo to Cardinal).
+      if (name && !/CARDINAL/i.test(name)) continue;
+
+      var st = shipToFromMemo(memo);
+      if (!st) continue;
+
+      var e = idx[st] || (idx[st] = {
+        shipTo: st, category: counter(), klass: counter(),
+        vendor: counter(), name: '', address: '', memoSample: '',
+      });
+
+      if (name) e.vendor.add(name);
+      if (klass) e.klass.add(klass);
+      if (split && !/Accounts\s+Payable|\bA\/P\b/i.test(split)) e.category.add(split);
+
+      // capture a human-readable name/address from the memo once
+      if (!e.memoSample) e.memoSample = clean(memo.replace(/\n/g, ' '));
+      if (!e.name) {
+        var na = nameAddrFromMemo(memo, st);
+        if (na.name) e.name = na.name;
+        if (na.address) e.address = na.address;
+      }
+    }
+
+    // collapse counters → best value
+    var final = {};
+    Object.keys(idx).forEach(function (k) {
+      var e = idx[k];
+      final[k] = {
+        shipTo: e.shipTo,
+        category: e.category.best(),
+        klass: e.klass.best(),
+        vendor: e.vendor.best(),
+        name: e.name,
+        address: e.address,
+        memoSample: e.memoSample,
+      };
+    });
+    return final;
+  }
+
+  function findGLHeader(matrix) {
+    for (var r = 0; r < Math.min(matrix.length, 40); r++) {
+      var row = (matrix[r] || []).map(function (c) { return clean(c).toLowerCase(); });
+      var memo = indexOfAny(row, ['memo/description', 'memo', 'description']);
+      var split = indexOfAny(row, ['split', 'account']);
+      if (memo !== -1 && split !== -1) {
+        return {
+          row: r,
+          cols: {
+            memo: memo,
+            split: split,
+            klass: indexOfAny(row, ['class']),
+            name: indexOfAny(row, ['name', 'vendor', 'payee']),
+            date: indexOfAny(row, ['date']),
+            num: indexOfAny(row, ['num', 'no']),
+          },
+        };
+      }
+    }
+    return null;
+  }
+
+  function indexOfAny(row, cands) {
+    for (var i = 0; i < cands.length; i++) {
+      var j = row.indexOf(cands[i]);
+      if (j !== -1) return j;
+    }
+    // partial contains
+    for (var c = 0; c < cands.length; c++) {
+      for (var k = 0; k < row.length; k++) {
+        if (row[k] && row[k].indexOf(cands[c]) !== -1) return k;
+      }
+    }
+    return -1;
+  }
+
+  // The ship-to number is the leading 9–11 digit run of a Cardinal memo,
+  // e.g. "2150438345SHIP TO..." or "2150426242 WALGREENS 15312 340B ...".
+  function shipToFromMemo(memo) {
+    var m = String(memo).match(/(\d{9,11})/);
+    return m ? m[1] : '';
+  }
+
+  function nameAddrFromMemo(memo, st) {
+    var lines = String(memo).split('\n')
+      .map(function (l) { return clean(l); })
+      .filter(function (l) { return l !== ''; });
+    // first line often starts with the ship-to number and/or "SHIP TO"
+    if (lines.length) {
+      lines[0] = lines[0].replace(new RegExp('^' + st + '\\s*'), '')
+                         .replace(/^SHIP\s*TO\s*/i, '').trim();
+      if (lines[0] === '') lines = lines.slice(1);
+    }
+    var name = lines[0] || '';
+    var address = lines.slice(1).join(', ');
+    return { name: name, address: address };
+  }
+
+  function counter() {
+    var map = {};
+    return {
+      add: function (v) { if (v == null || v === '') return; map[v] = (map[v] || 0) + 1; },
+      best: function () {
+        var bk = '', bn = -1;
+        Object.keys(map).forEach(function (k) { if (map[k] > bn) { bn = map[k]; bk = k; } });
+        return bk;
+      },
+    };
+  }
+
+  // ----------------------------------------------------------------------- //
+  //  3) Assemble import rows
+  // ----------------------------------------------------------------------- //
+  //
+  // opts: { vendorName } — default vendor label when GL doesn't supply one.
+  // Returns { rows, summary } where each row carries both the template
+  // fields and review flags for the UI.
+
+  function assembleRows(invoices, glIndex, opts) {
+    opts = opts || {};
+    var defVendor = clean(opts.vendorName) || 'CARDINAL HEALTH';
+    var rows = invoices.map(function (inv) {
+      var gl = inv.shipTo ? glIndex[inv.shipTo] : null;
+      var matched = !!gl;
+
+      var vendor = (gl && gl.vendor) || defVendor;
+      var category = (gl && gl.category) || REVIEW;
+      var klass = (gl && gl.klass) || REVIEW;
+
+      // Description = the store name; prefer the invoice's, fall back to GL.
+      var description = inv.shipToName || (gl && gl.name) || '';
+      // Mailing address = the vendor's pay-to (remit) address from the bill;
+      // fall back to the ship-to/GL address only if the remit block is missing.
+      var mailing = inv.remitAddress || inv.shipToAddress || (gl && gl.address) || '';
+      // Memo = the ship-to reference, matching how the GL records it.
+      var memo = (inv.shipTo ? inv.shipTo + ' ' : '') + (inv.shipToName || (gl && gl.name) || '');
+      memo = clean(memo);
+
+      var reviewFields = [];
+      if (!matched) reviewFields.push('Ship-To not found in GL');
+      inv.warnings.forEach(function (w) { reviewFields.push(w); });
+      if (category === REVIEW) reviewFields.push('Category');
+      if (klass === REVIEW) reviewFields.push('Class');
+
+      return {
+        // template columns
+        vendorName: vendor,
+        mailingAddress: mailing,
+        billDate: inv.invoiceDate,
+        dueDate: inv.dueDate,
+        billNo: inv.invoiceNo,
+        category: category,
+        description: description,
+        amount: isNaN(inv.amount) ? '' : inv.amount,
+        klass: klass,
+        memo: memo,
+        // meta for the UI / summary
+        shipTo: inv.shipTo,
+        matched: matched,
+        review: reviewFields,
+        fileName: inv.fileName,
+      };
+    });
+
+    var summary = {
+      total: rows.length,
+      matched: rows.filter(function (r) { return r.matched && r.review.length === 0; }).length,
+      needReview: rows.filter(function (r) { return r.review.length > 0; }).length,
+      unmatched: rows.filter(function (r) { return !r.matched; }).length,
+      amount: rows.reduce(function (a, r) { return a + (typeof r.amount === 'number' ? r.amount : 0); }, 0),
+    };
+
+    return { rows: rows, summary: summary };
+  }
+
+  // ----------------------------------------------------------------------- //
+  //  CSV export (same 10 template columns, in order)
+  // ----------------------------------------------------------------------- //
+
+  var CSV_HEADERS = [
+    'vendor name', 'mailing address', 'bill date', 'due date', 'bill no',
+    'category', 'description', 'amount', 'class', 'memo',
+  ];
+
+  function csvCell(v) {
+    var s = v == null ? '' : String(v);
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function toCSV(rows) {
+    var lines = [CSV_HEADERS.map(csvCell).join(',')];
+    (rows || []).forEach(function (r) {
+      lines.push([
+        r.vendorName, r.mailingAddress, r.billDate, r.dueDate, r.billNo,
+        r.category, r.description,
+        (typeof r.amount === 'number' ? r.amount.toFixed(2) : r.amount),
+        r.klass, r.memo,
+      ].map(csvCell).join(','));
+    });
+    return lines.join('\r\n');
+  }
+
+  var api = {
+    REVIEW: REVIEW,
+    CSV_HEADERS: CSV_HEADERS,
+    parseAmount: parseAmount,
+    normDate: normDate,
+    parseInvoiceText: parseInvoiceText,
+    buildGLIndex: buildGLIndex,
+    shipToFromMemo: shipToFromMemo,
+    assembleRows: assembleRows,
+    toCSV: toCSV,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CardinalCore = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/*
+ * cardinal-xlsx.js — builds the Cardinal bills QBO Import workbook with ExcelJS.
+ *
+ * DOM-free. Takes the ExcelJS constructor as an argument so the same code runs
+ * in the browser (vendored ExcelJS) and under Node (npm exceljs) for tests.
+ *
+ * Sheet 1 "Import" — the exact 10-column template, one row per invoice, ready to
+ *                    import into QBO (via SaasAnt / Transaction Pro / Business
+ *                    Importer). Amounts numeric; bill no / dates as text so QBO
+ *                    reads them verbatim. A =SUM total row closes the amounts.
+ * Sheet 2 "Summary" — Invoice # · Invoice Date · Amount · Ship-To # · Class ·
+ *                    Category · Review, per the SOP's required summary table.
+ */
+(function (root) {
+  'use strict';
+
+  var NAVY = 'FF1F3864';
+  var ALT = 'FFD9E1F2';
+  var WHITE = 'FFFFFFFF';
+  var WARN = 'FFC00000';
+
+  // The template header, verbatim from "bills prompt.xlsx".
+  var TEMPLATE_HEADERS = [
+    'vendor name', 'mailing address', 'bill date', 'due date', 'bill no',
+    'category', 'description', 'amount', 'class', 'memo',
+  ];
+
+  function thin() {
+    return {
+      top: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      left: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      bottom: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+      right: { style: 'thin', color: { argb: 'FFBFBFBF' } },
+    };
+  }
+
+  function styleHeader(ws, rowNum, ncols) {
+    var row = ws.getRow(rowNum);
+    for (var c = 1; c <= ncols; c++) {
+      var cell = row.getCell(c);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: WHITE } };
+      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      cell.border = thin();
+    }
+    row.height = 20;
+  }
+
+  function styleBody(ws, firstDataRow, lastDataRow, ncols) {
+    for (var r = firstDataRow; r <= lastDataRow; r++) {
+      var row = ws.getRow(r);
+      var alt = (r - firstDataRow) % 2 === 1;
+      for (var c = 1; c <= ncols; c++) {
+        var cell = row.getCell(c);
+        if (!cell.font) cell.font = { name: 'Arial', size: 10 };
+        cell.border = thin();
+        if (alt && !cell.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ALT } };
+        cell.alignment = Object.assign({ vertical: 'middle', wrapText: false }, cell.alignment);
+      }
+    }
+  }
+
+  function buildWorkbook(ExcelJS, data, opts) {
+    opts = opts || {};
+    var rows = data.rows || [];
+    var N = rows.length;
+
+    var wb = new ExcelJS.Workbook();
+    wb.creator = 'GATP Cardinal Bills → QBO Import';
+    wb.created = new Date(2026, 0, 1); // fixed for reproducible files
+
+    // ------------------- Sheet 1: Import (the template) -------------------
+    var s1 = wb.addWorksheet('Import', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
+    });
+    s1.addRow(TEMPLATE_HEADERS);
+    s1.columns = [
+      { width: 20 }, // vendor name
+      { width: 34 }, // mailing address
+      { width: 12 }, // bill date
+      { width: 12 }, // due date
+      { width: 14 }, // bill no
+      { width: 48 }, // category
+      { width: 26 }, // description
+      { width: 12 }, // amount
+      { width: 18 }, // class
+      { width: 30 }, // memo
+    ];
+
+    rows.forEach(function (rw) {
+      var row = s1.addRow([
+        rw.vendorName, rw.mailingAddress, rw.billDate, rw.dueDate, rw.billNo,
+        rw.category, rw.description, (typeof rw.amount === 'number' ? rw.amount : rw.amount),
+        rw.klass, rw.memo,
+      ]);
+      // bill no + dates as TEXT so QBO does not reformat them
+      row.getCell(3).numFmt = '@';
+      row.getCell(4).numFmt = '@';
+      row.getCell(5).numFmt = '@';
+      row.getCell(5).value = String(rw.billNo);
+      // amount numeric
+      row.getCell(8).numFmt = '#,##0.00';
+      // flag review cells in red so nothing missing gets imported silently
+      if (rw.category === '[REVIEW NEEDED]') paintReview(row.getCell(6));
+      if (rw.klass === '[REVIEW NEEDED]') paintReview(row.getCell(9));
+      if (rw.review && rw.review.length) {
+        row.getCell(1).note = { texts: [{ text: 'Review: ' + rw.review.join('; ') }] };
+      }
+    });
+
+    // NOTE: the Import sheet is kept as header + data rows ONLY (no total
+    // row), so it drops straight into a QBO bill importer without a stray
+    // row. The total lives on the Summary sheet below.
+    styleHeader(s1, 1, TEMPLATE_HEADERS.length);
+    if (N >= 1) styleBody(s1, 2, N + 1, TEMPLATE_HEADERS.length);
+
+    // ------------------- Sheet 2: Summary -------------------
+    var s2 = wb.addWorksheet('Summary', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
+    });
+    var h2 = ['Invoice #', 'Invoice Date', 'Amount', 'Ship-To #', 'Class', 'Category', 'Review'];
+    s2.addRow(h2);
+    s2.columns = [
+      { width: 14 }, { width: 12 }, { width: 12 }, { width: 12 },
+      { width: 18 }, { width: 48 }, { width: 34 },
+    ];
+    rows.forEach(function (rw) {
+      var flag = rw.review && rw.review.length ? '⚠ ' + rw.review.join('; ') : 'OK';
+      var row = s2.addRow([
+        rw.billNo, rw.billDate, (typeof rw.amount === 'number' ? rw.amount : rw.amount),
+        rw.shipTo, rw.klass, rw.category, flag,
+      ]);
+      row.getCell(1).numFmt = '@';
+      row.getCell(1).value = String(rw.billNo);
+      row.getCell(3).numFmt = '#,##0.00';
+      row.getCell(7).alignment = { wrapText: true, vertical: 'top' };
+      if (rw.review && rw.review.length) {
+        row.getCell(7).font = { name: 'Arial', size: 10, color: { argb: WARN } };
+      }
+    });
+    styleHeader(s2, 1, h2.length);
+    if (N >= 1) styleBody(s2, 2, N + 1, h2.length);
+
+    // Total row on the Summary (report) sheet — formula, never hardcoded.
+    var tRow = s2.getRow(N + 2);
+    tRow.getCell(2).value = 'TOTAL';
+    tRow.getCell(2).font = { name: 'Arial', size: 10, bold: true };
+    tRow.getCell(2).alignment = { horizontal: 'right' };
+    tRow.getCell(3).value = N >= 1 ? { formula: 'SUM(C2:C' + (N + 1) + ')' } : 0;
+    tRow.getCell(3).numFmt = '#,##0.00';
+    tRow.getCell(3).font = { name: 'Arial', size: 10, bold: true };
+    tRow.getCell(3).border = { top: { style: 'double' }, bottom: { style: 'double' } };
+
+    return wb;
+  }
+
+  function paintReview(cell) {
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: WARN } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3F3' } };
+  }
+
+  var api = { buildWorkbook: buildWorkbook, TEMPLATE_HEADERS: TEMPLATE_HEADERS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CardinalXlsx = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+/* cardinal-app.js — UI controller for Cardinal Bills → QBO Import.
+ * Ties the DOM to CardinalCore (logic) and CardinalXlsx (workbook).
+ * PDFs are read with pdf.js, the GL with SheetJS — everything in-browser. */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    invoiceFiles: [],   // File[]
+    invoices: [],       // parsed invoice objects
+    glMatrix: null,     // GL as array-of-arrays
+    glIndex: null,      // ship-to -> {class, category, ...}
+    glName: '',
+    rows: null,         // assembled import rows (editable)
+    summary: null,
+    fmt2: function (n) { return isNaN(n) ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+  };
+
+  // pdf.js worker — vendored (offline) by default; a host page may point this
+  // at another location (e.g. a CDN) by setting window.CARDINAL_PDF_WORKER first.
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      window.CARDINAL_PDF_WORKER || 'vendor/pdf.worker.min.js';
+  }
+
+  // ---------- PDF extraction ----------
+  // Returns { text, shipTo } for one invoice. `text` is the reading-order text
+  // layer (for label/value fields); `shipTo` is a column-aware read of the
+  // SHIP-TO block (number + name + address) so it stays clean even when the
+  // PDF text layer interleaves the invoice's columns.
+  function pdfExtract(arrayBuffer) {
+    return window.pdfjsLib.getDocument({ data: arrayBuffer }).promise.then(function (pdf) {
+      var pageItems = [];
+      var chain = Promise.resolve();
+      for (var p = 1; p <= pdf.numPages; p++) {
+        (function (pageNum) {
+          chain = chain.then(function () {
+            return pdf.getPage(pageNum).then(function (page) {
+              return page.getTextContent().then(function (tc) {
+                pageItems.push(tc.items.map(function (it) {
+                  return { str: it.str, x: it.transform[4], y: it.transform[5], w: it.width };
+                }));
+              });
+            });
+          });
+        })(p);
+      }
+      return chain.then(function () {
+        var text = pageItems.map(itemsToText).join('\n');
+        var shipTo = null, remit = '';
+        for (var i = 0; i < pageItems.length && !shipTo; i++) shipTo = geomShipTo(pageItems[i]);
+        for (var j = 0; j < pageItems.length && !remit; j++) remit = geomRemit(pageItems[j]);
+        return { text: text, shipTo: shipTo, remit: remit };
+      });
+    });
+  }
+
+  // Group text items into visual lines (by y), left-to-right within each line.
+  function itemsToText(items) {
+    var its = items.filter(function (it) { return it.str.trim() !== ''; });
+    its.sort(function (a, b) { return (b.y - a.y) || (a.x - b.x); });
+    var lines = [], cur = null, lastY = null;
+    its.forEach(function (it) {
+      if (lastY === null || Math.abs(it.y - lastY) > 3) { cur = []; lines.push(cur); lastY = it.y; }
+      cur.push(it);
+    });
+    return lines.map(function (l) {
+      return l.sort(function (a, b) { return a.x - b.x; }).map(function (i) { return i.str; }).join(' ');
+    }).join('\n');
+  }
+
+  // Column-aware SHIP-TO block reader. The block sits directly under the
+  // "SHIP TO" label, in its own column bounded on the right by the FED-ID /
+  // DEA code column, and ends at the "GLN" line.
+  function geomShipTo(items) {
+    items = items.filter(function (it) { return it.str.trim() !== ''; });
+    var label = items.find(function (it) { return /^SHIP\s*TO$/i.test(it.str.trim()); });
+    if (!label) {
+      // label split across two items ("SHIP" + "TO")
+      var ship = items.find(function (it) { return /^SHIP$/i.test(it.str.trim()); });
+      if (ship) {
+        var to = items.find(function (it) {
+          return /^TO$/i.test(it.str.trim()) && Math.abs(it.y - ship.y) < 3 && it.x > ship.x && it.x < ship.x + 60;
+        });
+        if (to) label = { str: 'SHIP TO', x: ship.x, y: ship.y, w: (to.x + to.w) - ship.x };
+      }
+    }
+    if (!label) return null;
+
+    var colLeft = label.x;
+    var yTop = label.y - 2;
+    var gln = items.filter(function (it) {
+      return /^GLN\b/i.test(it.str.trim()) && Math.abs(it.x - colLeft) < 60 && it.y < label.y;
+    }).sort(function (a, b) { return b.y - a.y; })[0];
+    var yBot = gln ? gln.y + 2 : label.y - 80;
+
+    // right boundary = nearest column that starts well past the ship-to text
+    var rightCands = items.filter(function (it) {
+      return it.y <= label.y + 2 && it.y >= yBot && it.x > colLeft + 130;
+    }).map(function (it) { return it.x; });
+    var colRight = rightCands.length ? Math.min.apply(null, rightCands) : colLeft + 175;
+
+    // ship-to number: on the label line, to its right
+    var numItem = items.filter(function (it) {
+      return Math.abs(it.y - label.y) < 3 && it.x > label.x && /^\d{9,11}$/.test(it.str.trim());
+    }).sort(function (a, b) { return a.x - b.x; })[0];
+
+    // block lines strictly under the label, within the ship-to column
+    var block = items.filter(function (it) {
+      return it.y < yTop && it.y > yBot && it.x >= colLeft - 8 && it.x < colRight - 8;
+    });
+    block.sort(function (a, b) { return (b.y - a.y) || (a.x - b.x); });
+    var lines = [], cur = null, lastY = null;
+    block.forEach(function (it) {
+      if (lastY === null || Math.abs(it.y - lastY) > 3) { cur = []; lines.push(cur); lastY = it.y; }
+      cur.push(it);
+    });
+    var textLines = lines.map(function (l) {
+      return l.map(function (i) { return i.str.trim(); }).join(' ').replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+
+    return {
+      number: numItem ? numItem.str.trim() : '',
+      name: textLines[0] || '',
+      address: textLines.slice(1).join(', '),
+    };
+  }
+
+  // Column-aware REMITTANCE (vendor pay-to) address reader. The block is a
+  // single column stacked directly under the "REMITTANCE" label:
+  // company / PO Box / city-state-zip, then the remit email.
+  function geomRemit(items) {
+    items = items.filter(function (it) { return it.str.trim() !== ''; });
+    var label = items.find(function (it) { return /^REMITTANCE$/i.test(it.str.trim()); });
+    if (!label) return '';
+    var colX = label.x;
+    var block = items.filter(function (it) {
+      return Math.abs(it.x - colX) < 40 && it.y < label.y && it.y > label.y - 70 &&
+        !/@|Please\s+remit/i.test(it.str);
+    });
+    block.sort(function (a, b) { return b.y - a.y; });
+    var out = [];
+    for (var i = 0; i < block.length; i++) {
+      var s = block[i].str.replace(/\s+/g, ' ').trim();
+      if (!s) continue;
+      out.push(s);
+      if (/\b[A-Z]{2}\s*\d{5}(?:-\d{4})?\b/.test(s)) break; // stop after city/state/zip
+    }
+    return out.join(', ');
+  }
+
+  function readFileAsArrayBuffer(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function (e) { resolve(e.target.result); };
+      r.onerror = function () { reject(new Error('Could not read ' + file.name)); };
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  // ---------- GL reading (SheetJS) ----------
+  function readGL(file) {
+    return readFileAsArrayBuffer(file).then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array' });
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      return XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+    });
+  }
+
+  // ---------- File handlers ----------
+  function handleInvoices(files) {
+    var arr = Array.prototype.slice.call(files).filter(function (f) {
+      return /\.pdf$/i.test(f.name);
+    });
+    if (!arr.length) { showErr('Please choose one or more Cardinal invoice PDFs.'); return; }
+    // append, de-dupe by name+size
+    arr.forEach(function (f) {
+      var dup = state.invoiceFiles.some(function (e) { return e.name === f.name && e.size === f.size; });
+      if (!dup) state.invoiceFiles.push(f);
+    });
+    renderFileList();
+    showErr('');
+    refreshReady();
+  }
+
+  function handleGL(files) {
+    var file = files && files.length ? files[0] : files;
+    if (!file) return;
+    state.glName = file.name;
+    $('glFileName').textContent = '✓ ' + file.name;
+    readGL(file).then(function (matrix) {
+      try {
+        state.glMatrix = matrix;
+        state.glIndex = CardinalCore.buildGLIndex(matrix);
+        var n = Object.keys(state.glIndex).length;
+        if (!n) throw new Error('No Cardinal ship-to numbers found in the General Ledger.');
+        showErr('');
+      } catch (e) { state.glIndex = null; showErr(e.message); }
+      refreshReady();
+    }).catch(function (e) { state.glIndex = null; showErr(e.message); refreshReady(); });
+  }
+
+  function renderFileList() {
+    var box = $('invoiceList');
+    if (!state.invoiceFiles.length) { box.innerHTML = ''; return; }
+    box.innerHTML = state.invoiceFiles.map(function (f, i) {
+      return '<span class="chip">' + esc(f.name) +
+        ' <a href="#" data-i="' + i + '" class="rm" title="remove">✕</a></span>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.rm'), function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        state.invoiceFiles.splice(parseInt(this.getAttribute('data-i'), 10), 1);
+        renderFileList(); refreshReady();
+      });
+    });
+  }
+
+  function refreshReady() {
+    var ok = state.invoiceFiles.length && state.glIndex;
+    $('processBtn').disabled = !ok;
+    $('readyHint').textContent = ok
+      ? state.invoiceFiles.length + ' invoice(s) · ' + Object.keys(state.glIndex).length + ' ship-tos in GL'
+      : 'Upload invoices and the General Ledger to enable.';
+  }
+
+  function showErr(msg) {
+    var box = $('errBox');
+    if (!msg) { box.classList.add('hidden'); box.textContent = ''; return; }
+    box.classList.remove('hidden'); box.textContent = '⚠ ' + msg;
+  }
+
+  // ---------- Process ----------
+  function runProcess() {
+    showErr('');
+    if (!window.pdfjsLib) { showErr('PDF engine failed to load.'); return; }
+    $('processBtn').disabled = true;
+    $('readyHint').textContent = 'Reading invoices…';
+
+    var vendorName = ($('vendorName').value || 'CARDINAL HEALTH').trim();
+    var parsed = [];
+    var chain = Promise.resolve();
+    state.invoiceFiles.forEach(function (file) {
+      chain = chain.then(function () {
+        return readFileAsArrayBuffer(file)
+          .then(function (buf) { return pdfExtract(buf); })
+          .then(function (res) {
+            var inv = CardinalCore.parseInvoiceText(res.text, file.name);
+            // Column-aware read wins for the ship-to fields when available.
+            if (res.shipTo) {
+              if (res.shipTo.number) inv.shipTo = res.shipTo.number;
+              if (res.shipTo.name) inv.shipToName = res.shipTo.name;
+              if (res.shipTo.address) inv.shipToAddress = res.shipTo.address;
+              inv.warnings = inv.warnings.filter(function (w) { return w !== 'Ship-To number not found'; });
+              if (!inv.shipTo) inv.warnings.push('Ship-To number not found');
+            }
+            // Column-aware remit/mailing address wins when found.
+            if (res.remit) inv.remitAddress = res.remit;
+            parsed.push(inv);
+          })
+          .catch(function () { parsed.push(errorInvoice(file.name)); });
+      });
+    });
+
+    chain.then(function () {
+      state.invoices = parsed;
+      var res = CardinalCore.assembleRows(parsed, state.glIndex, { vendorName: vendorName });
+      state.rows = res.rows;
+      state.summary = res.summary;
+      renderResults();
+      $('resultsCard').classList.remove('hidden');
+      $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      refreshReady();
+    });
+  }
+
+  function errorInvoice(name) {
+    return {
+      fileName: name, invoiceNo: '', invoiceDate: '', dueDate: '', amount: NaN,
+      shipTo: '', shipToName: '', shipToAddress: '', cardinalEntity: '',
+      warnings: ['Could not read this PDF (is it a Cardinal invoice?)'],
+    };
+  }
+
+  // ---------- Rendering ----------
+  function renderResults() {
+    var rows = state.rows, s = state.summary;
+
+    $('tiles').innerHTML = [
+      tile('Invoices', s.total),
+      tile('Ready to import', s.matched, 'good'),
+      tile('Need review', s.needReview, s.needReview ? 'warnv' : 'good'),
+      tile('Total amount', '$' + state.fmt2(s.amount)),
+    ].join('');
+
+    // main editable import table
+    $('rowCount').textContent = rows.length;
+    var header = ['#', 'Vendor', 'Bill date', 'Due date', 'Bill no', 'Ship-To',
+      'Category', 'Class', 'Amount', 'Description', 'Review'];
+    var h = '<thead><tr>' + header.map(function (x, i) {
+      return '<th' + (i === 8 ? ' class="num"' : '') + '>' + x + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+
+    rows.forEach(function (rw, idx) {
+      var needs = rw.review && rw.review.length;
+      h += '<tr class="' + (needs ? 'needs' : '') + '">' +
+        '<td>' + (idx + 1) + '</td>' +
+        '<td>' + esc(rw.vendorName) + '</td>' +
+        '<td>' + esc(rw.billDate) + '</td>' +
+        '<td>' + esc(rw.dueDate) + '</td>' +
+        '<td>' + esc(rw.billNo) + '</td>' +
+        '<td>' + esc(rw.shipTo) + '</td>' +
+        '<td>' + editCell(idx, 'category', rw.category) + '</td>' +
+        '<td>' + editCell(idx, 'klass', rw.klass) + '</td>' +
+        '<td class="num">' + state.fmt2(rw.amount) + '</td>' +
+        '<td>' + esc(rw.description) + '</td>' +
+        '<td class="reason">' + (needs ? esc(rw.review.join('; ')) : '<span class="okmark">✓</span>') + '</td>' +
+        '</tr>';
+    });
+    h += '</tbody>';
+    $('rowsTable').innerHTML = h;
+
+    Array.prototype.forEach.call(document.querySelectorAll('.editin'), function (inp) {
+      inp.addEventListener('input', function () {
+        var i = parseInt(this.getAttribute('data-i'), 10);
+        var field = this.getAttribute('data-f');
+        state.rows[i][field] = this.value;
+        recomputeReview(i);
+      });
+    });
+
+    updateDlBadge();
+  }
+
+  function editCell(idx, field, val) {
+    var isReview = val === CardinalCore.REVIEW;
+    return '<input class="editin' + (isReview ? ' unset' : '') + '" data-i="' + idx +
+      '" data-f="' + field + '" value="' + esc(val) + '" />';
+  }
+
+  function recomputeReview(i) {
+    var rw = state.rows[i];
+    var flags = [];
+    if (!rw.matched) flags.push('Ship-To not found in GL');
+    if (!rw.billNo) flags.push('Invoice number not found');
+    if (!rw.billDate) flags.push('Invoice date not found');
+    if (!rw.dueDate) flags.push('Due date not found');
+    if (rw.amount === '' ) flags.push('Grand Total not found');
+    if (rw.category === CardinalCore.REVIEW || !rw.category) flags.push('Category');
+    if (rw.klass === CardinalCore.REVIEW || !rw.klass) flags.push('Class');
+    rw.review = flags;
+    // update the row's review cell + styling live
+    var tr = document.querySelectorAll('#rowsTable tbody tr')[i];
+    if (tr) {
+      tr.classList.toggle('needs', flags.length > 0);
+      var cells = tr.querySelectorAll('td');
+      cells[10].innerHTML = flags.length ? esc(flags.join('; ')) : '<span class="okmark">✓</span>';
+    }
+    // refresh tiles + badge
+    state.summary.matched = state.rows.filter(function (r) { return r.matched && r.review.length === 0; }).length;
+    state.summary.needReview = state.rows.filter(function (r) { return r.review.length > 0; }).length;
+    $('tiles').children[1].querySelector('.v').textContent = state.summary.matched;
+    var nr = $('tiles').children[2];
+    nr.querySelector('.v').textContent = state.summary.needReview;
+    nr.className = 'tile ' + (state.summary.needReview ? 'warnv' : 'good');
+    updateDlBadge();
+  }
+
+  function updateDlBadge() {
+    var left = state.rows.filter(function (r) { return r.review && r.review.length; }).length;
+    var b = $('dlBadge');
+    if (left > 0) { b.className = 'badge bad'; b.textContent = left + ' row(s) flagged [REVIEW NEEDED]'; }
+    else { b.className = 'badge ok'; b.textContent = '✓ All rows resolved'; }
+  }
+
+  function tile(k, v, cls) {
+    return '<div class="tile ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- Downloads ----------
+  function fileBase() {
+    var client = ($('client').value.trim() || 'Cardinal').replace(/[^\w\-]+/g, '_');
+    var dates = state.rows.map(function (r) { return r.billDate; }).filter(Boolean).sort();
+    var range = dates.length ? dates[0].replace(/\//g, '-') + '_to_' + dates[dates.length - 1].replace(/\//g, '-') : 'export';
+    return client + '_Cardinal_QBO_Bills_' + range;
+  }
+
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+
+  function downloadXlsx() {
+    try {
+      var wb = CardinalXlsx.buildWorkbook(ExcelJS, { rows: state.rows }, {});
+      wb.xlsx.writeBuffer().then(function (buf) {
+        downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+          fileBase() + '.xlsx');
+      });
+    } catch (e) { showErr('Could not build the workbook: ' + e.message); }
+  }
+
+  function downloadCsv() {
+    try {
+      var csv = CardinalCore.toCSV(state.rows);
+      downloadBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), fileBase() + '.csv');
+    } catch (e) { showErr('Could not build the CSV: ' + e.message); }
+  }
+
+  // ---------- Wire up ----------
+  function wireDrop(dropId, inputId, handler) {
+    var drop = $(dropId), input = $(inputId);
+    input.addEventListener('change', function (e) { if (e.target.files.length) handler(e.target.files); });
+    ['dragover', 'dragenter'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('dragover'); });
+    });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) handler(e.dataTransfer.files); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    wireDrop('dropInvoices', 'invoiceInput', handleInvoices);
+    wireDrop('dropGL', 'glInput', handleGL);
+    $('processBtn').addEventListener('click', runProcess);
+    $('downloadBtn').addEventListener('click', downloadXlsx);
+    $('downloadCsvBtn').addEventListener('click', downloadCsv);
+  });
+})();
+
+</script>
+</body>
+</html>
