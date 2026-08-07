@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Remote Deposit Check Extractor | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='bold' fill='white' text-anchor='middle'%3E%24%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Read scanned check PDFs and build a remote-deposit import sheet (Date, Description, Amount). Single-file, runs locally in your browser." />
+  <style>
+:root {
+  --navy: #1F3864;
+  --navy-2: #2b4a80;
+  --band: #D9E1F2;
+  --band-soft: #eef2fb;
+  --ink: #1c2434;
+  --muted: #5b6577;
+  --line: #d7deea;
+  --ok: #1a7f45;
+  --warn: #c0392b;
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(16,32,64,.08), 0 8px 24px rgba(16,32,64,.06);
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Arial, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 80px; }
+
+/* Header */
+.topbar {
+  background: linear-gradient(120deg, var(--navy) 0%, var(--navy-2) 100%);
+  color: #fff;
+  padding: 26px 0 30px;
+  box-shadow: var(--shadow);
+}
+.topbar .wrap { padding-bottom: 0; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand .logo {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: rgba(255,255,255,.14); display: grid; place-items: center;
+  font-weight: 700; font-size: 18px; letter-spacing: .5px;
+}
+.brand h1 { font-size: 22px; margin: 0; font-weight: 700; }
+.brand p { margin: 2px 0 0; color: #c9d5ee; font-size: 13px; }
+.privacy {
+  margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.12); color: #eaf0fb; font-size: 12.5px;
+  padding: 7px 12px; border-radius: 999px;
+}
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px 22px; margin-top: 22px;
+}
+.card > h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--navy); margin: 0 0 4px; display: flex; align-items: center; gap: 10px;
+}
+.step-n {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none;
+}
+.card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px 34px; }
+
+/* Dropzones */
+.drops { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px){ .drops { grid-template-columns: 1fr; } .grid-params{ grid-template-columns:1fr !important;} }
+.drop {
+  border: 1.5px dashed #b9c4dc; border-radius: 10px; padding: 20px; text-align: center;
+  background: var(--band-soft); cursor: pointer; transition: .15s; position: relative;
+}
+.drop:hover, .drop.dragover { border-color: var(--navy); background: #e6ecf9; }
+.drop .ico { font-size: 26px; }
+.drop .t { font-weight: 700; margin-top: 6px; }
+.drop .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.drop .file { margin-top: 10px; font-size: 13px; color: var(--ok); font-weight: 700; word-break: break-all; }
+.drop input[type=file]{ display: none; }
+
+/* Params */
+.grid-params { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.field input:focus, .field select:focus { outline: 2px solid #aec0e6; border-color: var(--navy); }
+.field .sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* Buttons */
+.btn {
+  appearance: none; border: none; border-radius: 9px; padding: 12px 20px;
+  font-size: 14.5px; font-weight: 700; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 9px; transition: .15s;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-2); }
+.btn-primary:disabled { background: #9aa7c2; cursor: not-allowed; }
+.btn-ghost { background: #eef2fb; color: var(--navy); }
+.btn-ghost:hover { background: #e0e7f7; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-ok:hover { filter: brightness(.94); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
+/* Summary tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 720px){ .tiles { grid-template-columns: repeat(2,1fr);} }
+.tile { background: var(--band-soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.tile .v { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+.tile.good .v { color: var(--ok); }
+.tile.warnv .v { color: var(--warn); }
+
+.badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; }
+.badge.ok { background:#e3f5ea; color: var(--ok); }
+.badge.bad { background:#fdeaea; color: var(--warn); }
+
+/* Tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.data th {
+  background: var(--navy); color: #fff; text-align: left; padding: 9px 11px; font-weight: 700;
+  white-space: nowrap; position: sticky; top: 0;
+}
+table.data td { padding: 7px 11px; border-bottom: 1px solid #eaeef6; vertical-align: top; }
+table.data tbody tr:nth-child(even) td, table.data tbody tr:nth-child(even) td { background: #f7f9fd; }
+table.data td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data tr.needs td { background: #fff7ed !important; }
+table.data select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px; max-width: 240px; }
+table.data select.unset { border-color: var(--warn); background: #fff3f3; }
+.reason { color: var(--muted); font-size: 12.5px; max-width: 520px; }
+
+.section-title { font-size: 14px; font-weight: 800; color: var(--navy); margin: 22px 0 0; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.err { background:#fdeaea; color: var(--warn); border:1px solid #f3c2c2; padding:10px 14px; border-radius:8px; margin-top:14px; font-size:13.5px;}
+.assump { background: var(--band-soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-top:14px; font-size:13px; }
+.assump ul { margin:6px 0 0; padding-left: 20px; }
+.footer { text-align:center; color: var(--muted); font-size:12.5px; margin-top: 40px; }
+.footer code { background:#e9edf6; padding:1px 6px; border-radius:5px; }
+
+/* rd-styles.css — additions for the Remote Deposit Check Extractor. */
+
+.drop { display: block; }
+
+/* Uploaded file list */
+.filelist { margin-top: 14px; display: grid; gap: 8px; }
+.fileitem {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--band-soft); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; word-break: break-all;
+}
+.fileitem .rmfile {
+  border: none; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 14px; padding: 2px 6px; border-radius: 6px; flex: none;
+}
+.fileitem .rmfile:hover { background: #fde3e3; color: var(--warn); }
+
+/* Progress bar */
+.progwrap { margin-top: 16px; }
+.progbar { height: 10px; background: #e6ebf6; border-radius: 999px; overflow: hidden; }
+.progfill { height: 100%; width: 0; background: linear-gradient(90deg, var(--navy), var(--navy-2)); transition: width .25s; }
+.progtext { font-size: 12.5px; margin-top: 7px; }
+
+.reconbox { margin-top: 6px; }
+
+/* Check thumbnails in the review table */
+table.data.checks td { vertical-align: middle; }
+td.thumb { width: 240px; }
+td.thumb img {
+  width: 220px; max-width: 220px; border: 1px solid var(--line); border-radius: 6px;
+  cursor: zoom-in; background: #fff; display: block;
+}
+td.thumb .src { font-size: 11px; margin-top: 4px; word-break: break-all; }
+
+/* Editable cells */
+.cell {
+  display: inline-block; min-width: 60px; padding: 3px 7px; border-radius: 6px;
+  border: 1px dashed transparent; cursor: text;
+}
+.cell:hover { border-color: #c7d2ea; background: #fbfcff; }
+.cell:focus { outline: none; border: 1px solid var(--navy); background: #fff; }
+.cell.mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+
+.needs td { background: #fff7ed !important; }
+
+/* Lightbox for enlarging a check image */
+#lightbox {
+  position: fixed; inset: 0; background: rgba(16,24,40,.82); z-index: 50;
+  display: grid; place-items: center; padding: 24px; cursor: zoom-out;
+}
+#lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5); background:#fff; }
+#lightbox.hidden { display: none; }
+
+.footer a { color: var(--navy); font-weight: 700; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">GATP</div>
+        <div>
+          <h1>Remote Deposit Check Extractor</h1>
+          <p>Drop in scanned check PDFs → get a remote-deposit import sheet: <b>Date</b>, <b>Description</b> (check #), <b>Amount</b>.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are read and OCR'd in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload the check PDFs</h2>
+      <p class="hint">Add one or more scanned check PDFs. Each PDF may contain several checks — every check becomes its own row.</p>
+      <label class="drop" id="dropPdf">
+        <div class="ico">🧾</div>
+        <div class="t">Check PDFs</div>
+        <div class="s">.pdf · select or drop multiple files</div>
+        <div class="file" id="pdfFileName"></div>
+        <input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple />
+      </label>
+      <div id="fileList" class="filelist hidden"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step-n">2</span> Extract the check details</h2>
+      <p class="hint">The tool renders every page, runs OCR, and pulls the check date, check number, and amount. Backs of checks (no amount) are skipped automatically. The first run downloads the OCR engine (needs internet).</p>
+      <div class="actions">
+        <button class="btn btn-primary" id="processBtn" disabled>⚙️ Extract checks</button>
+        <span class="muted" id="readyHint" style="font-size:13px;">Add at least one PDF to enable.</span>
+      </div>
+      <div id="progWrap" class="progwrap hidden">
+        <div class="progbar"><div class="progfill" id="progFill"></div></div>
+        <div class="progtext muted" id="progText"></div>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review &amp; download</h2>
+      <p class="hint">Each row shows the check image so you can confirm the values. Fix anything flagged, then download. Rows in <span style="color:var(--warn);font-weight:700;">amber</span> need a look.</p>
+      <div class="tiles" id="tiles"></div>
+      <div id="reviewBanner" class="assump hidden"></div>
+      <div class="reconbox" id="reconBox"></div>
+      <h3 class="section-title">Extracted checks — <span id="rowCount"></span>
+        <span class="muted" style="font-weight:400;">(click a value to edit)</span></h3>
+      <div class="tablewrap"><table class="data checks" id="checksTable"></table></div>
+      <div class="actions" style="margin-top:14px;">
+        <button class="btn btn-ghost" id="addRowBtn">＋ Add a check row</button>
+      </div>
+      <div class="actions" style="margin-top:22px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download Remote Deposit sheet (.xlsx)</button>
+        <button class="btn btn-ghost" id="downloadCsvBtn">⬇️ CSV</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · Remote Deposit Check Extractor · single-file build ·
+      Output columns: <code>Date · Description · Amount</code>
+    </div>
+  </main>
+
+  <!-- Libraries from CDN (needs internet on first run); OCR runs locally in the browser -->
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script>
+/*
+ * rd-core.js — Remote Deposit Check Extractor: parsing engine.
+ *
+ * Pure, DOM-free logic so it can be unit-tested under Node. It takes the OCR
+ * result of a single scanned page (plain text + optional word boxes) and pulls
+ * out the three fields we care about for a remote-deposit slip:
+ *
+ *     Date        -> the check date
+ *     Description -> the check / reference number
+ *     Amount      -> the check amount
+ *
+ * A scanned check PDF is messy: the same check often appears twice (a remittance
+ * / EOB voucher on top and the negotiable check below), backs of checks carry no
+ * money at all, and the check number may be a labelled "CHECK NO.", an unlabelled
+ * number in the top-right corner, or only the MICR line at the bottom. The parser
+ * is deliberately best-effort and marks anything it is unsure about with a review
+ * flag — a human confirms the value against the on-screen image before export.
+ */
+(function (root) {
+  'use strict';
+
+  var MONTHS = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
+  };
+
+  function clean(s) {
+    return String(s == null ? '' : s).replace(/\r/g, '').replace(/ /g, ' ');
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ---- Amount --------------------------------------------------------- */
+
+  // A currency-looking token: optional $, optional * padding, then digits with
+  // optional thousands separators and exactly two decimals (e.g. 4,346.17).
+  var MONEY = '([0-9]{1,3}(?:,[0-9]{3})+\\.[0-9]{2}|[0-9]+\\.[0-9]{2})';
+
+  function toNumber(raw) {
+    var v = parseFloat(String(raw).replace(/,/g, ''));
+    return isNaN(v) ? null : v;
+  }
+
+  function allMoney(text) {
+    var re = new RegExp(MONEY, 'g'), m, out = [];
+    while ((m = re.exec(text))) {
+      var v = toNumber(m[1]);
+      if (v != null) out.push({ raw: m[1], value: v, index: m.index });
+    }
+    return out;
+  }
+
+  // Pick the check amount. Prefer a value sitting next to an AMOUNT / PAY /
+  // CHECK AMT label; then the largest $-prefixed value; then the largest value.
+  function parseAmount(text) {
+    text = clean(text);
+    var labelled = new RegExp(
+      '(?:CHECK\\s*AM(?:OUN)?T|AMOUNT|PAY)\\b[^0-9\\n]{0,40}?\\$?\\s*\\*{0,}\\s*' + MONEY, 'i'
+    );
+    var m = text.match(labelled);
+    if (m) return { value: toNumber(m[1]), raw: m[1], source: 'label' };
+
+    var dollar = new RegExp('\\$\\s*\\*{0,}\\s*' + MONEY, 'g'), d, best = null;
+    while ((d = dollar.exec(text))) {
+      var v = toNumber(d[1]);
+      if (v != null && (!best || v > best.value)) best = { value: v, raw: d[1], source: 'dollar' };
+    }
+    if (best) return best;
+
+    var any = allMoney(text);
+    if (!any.length) return null;
+    any.sort(function (a, b) { return b.value - a.value; });
+    return { value: any[0].value, raw: any[0].raw, source: 'max' };
+  }
+
+  // The written / legal amount ("FORTY FOUR AND 40/100", "Two Thousand Seven
+  // Hundred Dollars and 00/100"). Words survive scanning far better than the
+  // cramped courtesy box, so this is our cross-check on the numeric amount.
+  var NUMWORD = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+    eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+    fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+    nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+    seventy: 70, eighty: 80, ninety: 90
+  };
+
+  function wordsToNumber(tokens) {
+    var result = 0, current = 0, saw = false;
+    tokens.forEach(function (w) {
+      if (NUMWORD[w] != null) { current += NUMWORD[w]; saw = true; }
+      else if (w === 'hundred') { current = (current || 1) * 100; saw = true; }
+      else if (w === 'thousand') { result += (current || 1) * 1000; current = 0; saw = true; }
+      else if (w === 'million') { result += (current || 1) * 1000000; current = 0; saw = true; }
+    });
+    return saw ? result + current : null;
+  }
+
+  function parseWrittenAmount(text) {
+    var low = clean(text).toLowerCase().replace(/[^a-z0-9/ \n]/g, ' ');
+    var lines = low.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var hasSlash = /\d{1,2}\s*\/\s*100/.test(line);
+      var hasDollars = /\bdollars?\b/.test(line);
+      var hasCents = /\bcents?\b/.test(line);
+      if (!hasSlash && !hasDollars && !hasCents) continue;
+
+      // Cents: "40/100", or "and No cents", or spelled out "and Forty One Cents".
+      var cents = null, cm = line.match(/(\d{1,2})\s*\/\s*100/);
+      if (cm) cents = parseInt(cm[1], 10);
+      else if (/\b(?:and\s+)?no\s+(?:\/?\s*100|cents?)/.test(line)) cents = 0;
+      else if (hasCents) {
+        var cw = line.match(/\band\s+([a-z ]+?)\s+cents?/);
+        if (cw) { var cv = wordsToNumber(cw[1].split(/[^a-z]+/).filter(Boolean)); if (cv != null) cents = cv; }
+      }
+
+      // Dollar words: everything before "dollars" (or before the "/100").
+      var head = hasDollars ? line.split(/\bdollars?\b/)[0] : line.split(/\d{1,2}\s*\/\s*100/)[0];
+      var tokens = head.split(/[^a-z]+/).filter(Boolean).filter(function (w) { return w !== 'and'; });
+      var dollars = wordsToNumber(tokens);
+      if (dollars == null) continue;
+      return { value: Math.round((dollars + (cents || 0) / 100) * 100) / 100, source: 'written' };
+    }
+    return null;
+  }
+
+  var AMT_RANK = { agree: 0, written: 1, label: 2, dollar: 3, max: 4 };
+  function amtRank(src) { return AMT_RANK[src] != null ? AMT_RANK[src] : 5; }
+
+  /* ---- Date ----------------------------------------------------------- */
+
+  var MDY = '(0?[1-9]|1[0-2])[\\/\\-](0?[1-9]|[12][0-9]|3[01])[\\/\\-]((?:19|20)?[0-9]{2})';
+  var MONTH_WORD =
+    '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|' +
+    'Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)' +
+    '\\s+([0-3]?[0-9]),?\\s*((?:19|20)[0-9]{2})';
+
+  function normYear(y) {
+    y = parseInt(y, 10);
+    if (y < 100) y += 2000;
+    return y;
+  }
+
+  function buildDate(mo, day, yr) {
+    mo = parseInt(mo, 10); day = parseInt(day, 10); yr = normYear(yr);
+    if (mo < 1 || mo > 12 || day < 1 || day > 31) return null;
+    return { mo: mo, day: day, yr: yr, mdY: pad2(mo) + '/' + pad2(day) + '/' + yr };
+  }
+
+  function matchAnyDate(segment) {
+    var mw = new RegExp(MONTH_WORD, 'i').exec(segment);
+    if (mw) {
+      var mo = MONTHS[mw[1].slice(0, 3).toLowerCase()];
+      var d = buildDate(mo, mw[2], mw[3]);
+      if (d) return d;
+    }
+    var md = new RegExp(MDY).exec(segment);
+    if (md) {
+      var d2 = buildDate(md[1], md[2], md[3]);
+      if (d2) return d2;
+    }
+    return null;
+  }
+
+  // Prefer a date next to a check-date label; otherwise the first plausible date.
+  // The source records which label matched so enrichment can favour the stronger
+  // "CHECK DATE" over a generic "DATE".
+  var DATE_LABELS = [
+    { re: 'CHECK\\s*DATE', src: 'checkdate' },
+    { re: 'ISSUE\\s*DATE', src: 'issuedate' },
+    { re: 'DATE\\s*CHECK\\s*ISSUED', src: 'dateissued' },
+    { re: 'DATE', src: 'date' }
+  ];
+  function dateRank(src) {
+    return { checkdate: 0, issuedate: 1, dateissued: 1, date: 2, scan: 3 }[src] != null
+      ? { checkdate: 0, issuedate: 1, dateissued: 1, date: 2, scan: 3 }[src] : 4;
+  }
+  function parseDate(text) {
+    text = clean(text);
+    for (var i = 0; i < DATE_LABELS.length; i++) {
+      var re = new RegExp(DATE_LABELS[i].re + '\\b[^0-9A-Za-z\\n]{0,12}(' +
+        MONTH_WORD + '|' + MDY + ')', 'i');
+      var m = text.match(re);
+      if (m) {
+        var d = matchAnyDate(m[1]);
+        if (d) { d.source = DATE_LABELS[i].src; return d; }
+      }
+    }
+    var any = matchAnyDate(text);
+    if (any) { any.source = 'scan'; return any; }
+    return null;
+  }
+
+  /* ---- Check / reference number -------------------------------------- */
+
+  function normKey(s) {
+    return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  // A labelled check number. Capture the remainder of the line after the label
+  // and keep the leading alphanumeric run (allowing a single internal space, as
+  // in "S2 70002553").
+  function labelledCheckNo(text) {
+    var re = /CHECK\s*(?:NO\.?|NUMBER|#)\s*[:.]?\s*([A-Za-z0-9][A-Za-z0-9 \-]{2,24})/i;
+    var m = text.match(re);
+    if (!m) return null;
+    var tail = m[1];
+    // Keep first token, optionally a second numeric token separated by one space.
+    var mm = tail.match(/^([A-Za-z]{0,3}\d[\dA-Za-z]*)(?:\s(\d[\d]*))?/);
+    if (!mm) return null;
+    var val = mm[1] + (mm[2] ? ' ' + mm[2] : '');
+    val = val.replace(/\s+/g, ' ').trim();
+    if (normKey(val).length < 4) return null;
+    return val;
+  }
+
+  // Numbers that are explicitly something else (TIN, NPI, contract, phone,
+  // routing, payee id) so the positional finder never mistakes them for a check
+  // number on a remittance box.
+  function labeledNumbers(text) {
+    var set = {}, re = /(?:TIN|NPI|CONTRACT|PHONE|ROUTING|PAYEE\s*NUMBER)\s*[:#.]?\s*([A-Za-z]?\d[\d ]{3,})/ig, m;
+    while ((m = re.exec(text))) set[m[1].replace(/\D/g, '')] = true;
+    return set;
+  }
+
+  // Unlabelled: a prominent number token in the top-right region of the page.
+  function positionalCheckNo(page) {
+    if (!page || !page.words || !page.width || !page.height) return null;
+    var W = page.width, H = page.height, cands = [];
+    var excluded = labeledNumbers(clean(page.text));
+    for (var i = 0; i < page.words.length; i++) {
+      var w = page.words[i];
+      var t = (w.text || '').trim();
+      if (!/^[A-Za-z]{0,2}\d{5,12}$/.test(t)) continue;      // 5-12 digit id
+      if (/\.\d{2}$/.test(t)) continue;                       // not money
+      if (excluded[t.replace(/\D/g, '')]) continue;           // TIN/NPI/etc.
+      var bb = w.bbox || {};
+      var cx = ((bb.x0 || 0) + (bb.x1 || 0)) / 2;
+      var cy = ((bb.y0 || 0) + (bb.y1 || 0)) / 2;
+      if (cx < W * 0.5) continue;                             // right half only
+      if (cy > H * 0.5) continue;                             // top half only
+      cands.push({ text: t, cy: cy, cx: cx, conf: w.conf == null ? 0 : w.conf });
+    }
+    if (!cands.length) return null;
+    // Highest on the page wins (check number usually sits at the very top-right).
+    cands.sort(function (a, b) { return a.cy - b.cy || b.cx - a.cx; });
+    return cands[0].text.replace(/\s+/g, '').trim();
+  }
+
+  // Last resort: the MICR line. For these business checks the auxiliary on-us
+  // field (the first digit group) is the check number.
+  function micrCheckNo(text) {
+    var lines = clean(text).split('\n');
+    for (var i = lines.length - 1; i >= 0; i--) {
+      var ln = lines[i];
+      var digitCount = (ln.match(/\d/g) || []).length;
+      if (digitCount < 12) continue;                          // MICR lines are digit-dense
+      if (/\.\d{2}\b/.test(ln)) continue;                     // skip amount lines
+      var groups = ln.match(/\d{5,}/g);
+      if (groups && groups.length) return groups[0];
+    }
+    return null;
+  }
+
+  function parseCheckNumber(page) {
+    var text = clean(page && page.text);
+    var v = labelledCheckNo(text);
+    if (v) return { value: v, source: 'label', confident: true };
+    v = positionalCheckNo(page);
+    if (v) return { value: v, source: 'position', confident: false };
+    v = micrCheckNo(text);
+    if (v) return { value: v, source: 'micr', confident: false };
+    return null;
+  }
+
+  // Is there a MICR-style code line on the page? Every negotiable check face has
+  // one (routing/account groups of 8–9 digits). Requiring a run of >=7 digits
+  // separates a true MICR line from the shorter digit groups on remittance grids.
+  function hasMicrLine(text) {
+    var lines = clean(text).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (/\.\d{2}\b/.test(ln)) continue;
+      // A real MICR line carries several long digit groups (aux on-us, routing,
+      // account). A lone TIN/NPI on a remittance page has just one, so require
+      // at least two groups of >=5 digits with one of them >=7.
+      var groups = (ln.match(/\d{5,}/g) || []);
+      if (groups.length >= 2 && groups.some(function (g) { return g.length >= 7; })) return true;
+    }
+    return false;
+  }
+
+  // A loose identity key for a check number: its longest digit run with leading
+  // zeros stripped. Lets "0000470852", "00470852" and a MICR "…470852…" match,
+  // and ignores alpha prefixes like the "S2" in "S2 70002553".
+  function matchKey(s) {
+    var digits = String(s || '').match(/\d{4,}/g);
+    if (!digits || !digits.length) return '';
+    digits.sort(function (a, b) { return b.length - a.length; });
+    return digits[0].replace(/^0+/, '') || digits[0];
+  }
+
+  // A page is treated as a check (front face or its remittance voucher) only if
+  // it has money AND some check-identifying evidence: a labelled check number, a
+  // labelled amount, or a MICR line. This keeps generic EOB line-item pages —
+  // which also contain dollar figures — from becoming phantom rows.
+  function isCheckLike(page, amount) {
+    var text = clean(page && page.text);
+    if (!amount) return false;
+    if (labelledCheckNo(text)) return true;
+    if (amount.source === 'label') return true;
+    if (hasMicrLine(text)) return true;
+    return false;
+  }
+
+  /* ---- Per-page extraction ------------------------------------------- */
+
+  // Turn one OCR'd page into a candidate check record, or null if the page has
+  // no money on it (backs of checks, blank pages, endorsement stubs).
+  function extractCheck(page, meta) {
+    page = page || {};
+    var numeric = parseAmount(page.text);         // courtesy box (may be null)
+    var written = parseWrittenAmount(page.text);  // legal/word amount (may be null)
+    if (!numeric && !written) return null;         // no money => not a check face
+
+    // Decide the amount. Words are the legal amount on a real check: if figures
+    // and words disagree, trust the words and flag; if the figures were lost in
+    // OCR (a dropped decimal point), the words rescue the row on their own.
+    var value, amtSource, amtMismatch = false;
+    if (numeric && written) {
+      if (Math.abs(written.value - numeric.value) < 0.005) { value = numeric.value; amtSource = 'agree'; }
+      else { value = written.value; amtSource = 'written'; amtMismatch = true; }
+    } else if (numeric) {
+      value = numeric.value; amtSource = numeric.source;
+    } else {
+      value = written.value; amtSource = 'written';
+    }
+
+    if (!isCheckLike(page, { source: amtSource })) return null;  // EOB / summary page, skip
+    var date = parseDate(page.text);
+    var chk = parseCheckNumber(page);
+    var checkNo = chk ? chk.value : '';
+
+    return {
+      file: meta && meta.file || '',
+      pageIndex: meta && meta.pageIndex != null ? meta.pageIndex : null,
+      pageLabel: meta && meta.pageLabel || '',
+      thumb: meta && meta.thumb || null,
+      isFace: hasMicrLine(page.text),
+      matchKey: matchKey(checkNo || (chk && chk.source === 'micr' ? chk.value : '')),
+      date: date ? date.mdY : '',
+      dateObj: date ? { mo: date.mo, day: date.day, yr: date.yr } : null,
+      dateSource: date ? date.source : null,
+      checkNo: checkNo,
+      checkNoSource: chk ? chk.source : null,
+      checkNoConfident: chk ? chk.confident : false,
+      amount: value,
+      amountRaw: numeric ? numeric.raw : (written ? String(written.value) : ''),
+      amountSource: amtSource,
+      amountMismatch: amtMismatch
+    };
+  }
+
+  // Turn every candidate page of ONE file into final records. The reliable unit
+  // is a check face (has a MICR line); a check's remittance voucher rides on the
+  // same or a neighbouring page and carries the clean labelled values. So: make
+  // one record per face, then enrich it with labelled check-number / date /
+  // amount from any candidate sharing its identity key. If no faces are found
+  // (e.g. a remittance-only PDF), fall back to plain check-number de-duplication.
+  function assembleRecords(candidates) {
+    candidates = (candidates || []).filter(Boolean);
+    var faces = candidates.filter(function (c) { return c.isFace; });
+    if (!faces.length) return dedupeRecords(candidates);
+
+    // Collapse duplicate face scans of the same check.
+    var byKey = {}, order = [];
+    faces.forEach(function (f) {
+      var k = f.matchKey || ('_p' + f.pageIndex);
+      if (!byKey[k]) { byKey[k] = f; order.push(k); }
+      else byKey[k] = mergeRecords(byKey[k], f);
+    });
+
+    return order.map(function (k) {
+      var face = byKey[k];
+      candidates.forEach(function (c) {
+        if (c === face) return;
+        if (!c.matchKey || c.matchKey !== face.matchKey) return;
+        face = enrichFromVoucher(face, c);
+      });
+      return face;
+    });
+  }
+
+  // Fill a face's gaps from a matching voucher/label candidate. Labelled and
+  // human-trusted values win over positional/MICR guesses.
+  function enrichFromVoucher(face, v) {
+    var out = {};
+    for (var k in face) out[k] = face[k];
+    if (v.checkNoSource === 'label' && out.checkNoSource !== 'label') {
+      out.checkNo = v.checkNo; out.checkNoSource = 'label'; out.checkNoConfident = true;
+    }
+    if (v.date && (dateRank(v.dateSource) < dateRank(out.dateSource) || !out.date)) {
+      out.date = v.date; out.dateObj = v.dateObj; out.dateSource = v.dateSource;
+    }
+    if (amtRank(v.amountSource) < amtRank(out.amountSource)) {
+      out.amount = v.amount; out.amountRaw = v.amountRaw;
+      out.amountSource = v.amountSource; out.amountMismatch = v.amountMismatch;
+    }
+    return out;
+  }
+
+  /* ---- De-duplication ------------------------------------------------- */
+
+  // The same physical check can appear on several pages (voucher + check face).
+  // Collapse records that share a check number; then drop any number-less record
+  // whose (amount,date) already exists on a numbered one.
+  function dedupeRecords(records) {
+    var byKey = {}, order = [], noKey = [];
+
+    records.forEach(function (r) {
+      var key = normKey(r.checkNo);
+      if (!key) { noKey.push(r); return; }
+      if (!byKey[key]) { byKey[key] = r; order.push(key); }
+      else { byKey[key] = mergeRecords(byKey[key], r); }
+    });
+
+    var out = order.map(function (k) { return byKey[k]; });
+
+    noKey.forEach(function (r) {
+      var dup = out.some(function (o) {
+        return o.amount === r.amount && o.date && r.date && o.date === r.date;
+      });
+      if (!dup) out.push(r);
+    });
+
+    return out;
+  }
+
+  function mergeRecords(a, b) {
+    // Prefer confident/label sources and non-empty fields; keep a stable base.
+    var out = {};
+    for (var k in a) out[k] = a[k];
+    if (!out.date && b.date) { out.date = b.date; out.dateObj = b.dateObj; out.dateSource = b.dateSource; }
+    if ((!out.checkNoConfident && b.checkNoConfident) || (!out.checkNo && b.checkNo)) {
+      out.checkNo = b.checkNo; out.checkNoSource = b.checkNoSource; out.checkNoConfident = b.checkNoConfident;
+    }
+    if (amtRank(b.amountSource) < amtRank(out.amountSource)) {
+      out.amount = b.amount; out.amountRaw = b.amountRaw;
+      out.amountSource = b.amountSource; out.amountMismatch = b.amountMismatch;
+    }
+    if (!out.thumb && b.thumb) { out.thumb = b.thumb; out.pageIndex = b.pageIndex; out.pageLabel = b.pageLabel; }
+    return out;
+  }
+
+  /* ---- Review flags --------------------------------------------------- */
+
+  function reviewFlag(r) {
+    var problems = [];
+    if (!r.checkNo) problems.push('CHECK NUMBER MISSING');
+    else if (!r.checkNoConfident) problems.push('CHECK NUMBER UNCLEAR');
+    if (!r.date) problems.push('DATE MISSING');
+    if (r.amount == null) problems.push('AMOUNT MISSING');
+    else if (r.amountMismatch) problems.push('AMOUNT UNCLEAR – VERIFY');
+    if (!problems.length) return { status: 'OK', label: 'OK', detail: '' };
+    return { status: 'RED', label: 'RED FLAG – ' + problems.join(' / '), detail: problems.join(', ') };
+  }
+
+  var API = {
+    parseAmount: parseAmount,
+    parseDate: parseDate,
+    parseCheckNumber: parseCheckNumber,
+    extractCheck: extractCheck,
+    dedupeRecords: dedupeRecords,
+    assembleRecords: assembleRecords,
+    matchKey: matchKey,
+    reviewFlag: reviewFlag,
+    normKey: normKey,
+    isCheckLike: isCheckLike,
+    _internal: { labelledCheckNo: labelledCheckNo, micrCheckNo: micrCheckNo, matchAnyDate: matchAnyDate, hasMicrLine: hasMicrLine }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.RDCore = API;
+})(typeof self !== 'undefined' ? self : this);
+
+/*
+ * rd-xlsx.js — builds the Remote Deposit workbook with ExcelJS. DOM-free; takes
+ * the ExcelJS constructor as an argument so it runs in the browser (vendored
+ * ExcelJS) and under Node (npm exceljs) for tests.
+ *
+ * Sheet 1 "Remote Deposit" is the import file: exactly three columns —
+ * Date | Description | Amount — with a =SUM total row.
+ * Sheet 2 "Review" keeps the audit trail (source file, page, review flag) so the
+ * three-column import sheet stays clean.
+ */
+(function (root) {
+  'use strict';
+
+  var NAVY = 'FF1F3864', ALT = 'FFD9E1F2', WHITE = 'FFFFFFFF', RED = 'FFC00000';
+
+  function thin() {
+    var b = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+    return { top: b, left: b, bottom: b, right: b };
+  }
+
+  function styleHeader(ws, rowNum, ncols) {
+    var row = ws.getRow(rowNum);
+    for (var c = 1; c <= ncols; c++) {
+      var cell = row.getCell(c);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: WHITE } };
+      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      cell.border = thin();
+    }
+    row.height = 20;
+  }
+
+  function styleBody(ws, first, last, ncols) {
+    for (var r = first; r <= last; r++) {
+      var row = ws.getRow(r);
+      var alt = (r - first) % 2 === 1;
+      for (var c = 1; c <= ncols; c++) {
+        var cell = row.getCell(c);
+        cell.font = cell.font || { name: 'Arial', size: 10 };
+        cell.border = thin();
+        if (alt && !cell.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ALT } };
+        cell.alignment = Object.assign({ vertical: 'middle' }, cell.alignment);
+      }
+    }
+  }
+
+  function dateSerial(d) {
+    // Excel serial date (1900 system) from {yr,mo,day} — avoids timezone drift.
+    if (!d) return null;
+    var utc = Date.UTC(d.yr, d.mo - 1, d.day);
+    var epoch = Date.UTC(1899, 11, 30);
+    return Math.round((utc - epoch) / 86400000);
+  }
+
+  function buildWorkbook(ExcelJS, rows, opts) {
+    opts = opts || {};
+    var wb = new ExcelJS.Workbook();
+    wb.creator = 'GATP Remote Deposit Check Extractor';
+    wb.created = new Date(2026, 0, 1);
+
+    var N = rows.length;
+
+    // ---------------- Sheet 1: Remote Deposit (3 columns) ----------------
+    var s1 = wb.addWorksheet('Remote Deposit', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }]
+    });
+    s1.addRow(['Date', 'Description', 'Amount']);
+    s1.columns = [{ width: 14 }, { width: 22 }, { width: 16 }];
+
+    rows.forEach(function (r) {
+      var row = s1.addRow([null, null, null]);
+      // Date as a real date value when we have one; else keep the raw string.
+      var serial = dateSerial(r.dateObj);
+      if (serial != null) {
+        row.getCell(1).value = serial;
+        row.getCell(1).numFmt = 'mm/dd/yyyy';
+      } else {
+        row.getCell(1).value = r.date || '';
+      }
+      // Description = check number, stored as TEXT so leading zeros survive.
+      row.getCell(2).numFmt = '@';
+      row.getCell(2).value = String(r.checkNo || '');
+      // Amount, numeric.
+      row.getCell(3).numFmt = '#,##0.00';
+      row.getCell(3).value = (r.amount == null ? null : r.amount);
+      if (r.flagStatus && r.flagStatus !== 'OK') {
+        row.getCell(2).font = { name: 'Arial', size: 10, color: { argb: RED } };
+        if (!r.checkNo) row.getCell(2).value = 'REVIEW';
+      }
+    });
+
+    var totalRowNum = N + 2;
+    var tRow = s1.getRow(totalRowNum);
+    tRow.getCell(2).value = 'TOTAL';
+    tRow.getCell(2).font = { name: 'Arial', size: 10, bold: true };
+    tRow.getCell(3).value = N >= 1 ? { formula: 'SUM(C2:C' + (N + 1) + ')' } : 0;
+    tRow.getCell(3).numFmt = '#,##0.00';
+    tRow.getCell(3).font = { name: 'Arial', size: 10, bold: true };
+    tRow.getCell(3).border = { top: { style: 'double' }, bottom: { style: 'double' } };
+
+    styleHeader(s1, 1, 3);
+    if (N >= 1) styleBody(s1, 2, N + 1, 3);
+
+    // ---------------- Sheet 2: Review (audit trail) ----------------
+    var s2 = wb.addWorksheet('Review', {
+      views: [{ state: 'frozen', ySplit: 1, showGridLines: false }]
+    });
+    s2.addRow(['Date', 'Description (Check #)', 'Amount', 'Source file', 'Page', 'Review Flag']);
+    s2.columns = [
+      { width: 14 }, { width: 22 }, { width: 14 },
+      { width: 52 }, { width: 8 }, { width: 42 }
+    ];
+    rows.forEach(function (r) {
+      var row = s2.addRow([
+        r.date || '', String(r.checkNo || ''), (r.amount == null ? null : r.amount),
+        r.file || '', (r.pageIndex == null ? '' : r.pageIndex + 1),
+        r.flagLabel || 'OK'
+      ]);
+      row.getCell(2).numFmt = '@';
+      row.getCell(3).numFmt = '#,##0.00';
+      row.getCell(6).alignment = { wrapText: true, vertical: 'middle' };
+      if (r.flagStatus && r.flagStatus !== 'OK') {
+        row.getCell(6).font = { name: 'Arial', size: 10, bold: true, color: { argb: RED } };
+      } else {
+        row.getCell(6).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF1A7F45' } };
+      }
+    });
+    styleHeader(s2, 1, 6);
+    if (N >= 1) styleBody(s2, 2, N + 1, 6);
+
+    return wb;
+  }
+
+  var api = { buildWorkbook: buildWorkbook, _dateSerial: dateSerial };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.RDXlsx = api;
+})(typeof self !== 'undefined' ? self : this);
+
+  </script>
+  <script>
+/*
+ * rd-app.js — UI controller for the Remote Deposit Check Extractor.
+ *
+ * Pipeline (all client-side):
+ *   PDF file  -> pdf.js renders each page to a canvas
+ *             -> Tesseract.js OCRs the canvas (text + word boxes)
+ *             -> RDCore.extractCheck turns a page into a candidate record
+ *             -> RDCore.dedupeRecords collapses voucher+check duplicates
+ *             -> editable review table with a thumbnail per row
+ *             -> RDXlsx builds the 3-column workbook for download.
+ *
+ * Single-file build: pdf.js (UMD), Tesseract, ExcelJS and RDCore/RDXlsx are all
+ * loaded as classic globals, so this works when opened directly (file://).
+ */
+if (typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+const $ = (id) => document.getElementById(id);
+const RENDER_SCALE = 3.1;   // ~230 dpi equivalent — enough for reliable digit OCR
+const THUMB_W = 520;
+
+let files = [];       // {file, name}
+let records = [];     // final review records
+let ocrWorker = null;
+
+/* ------------------------------- file input ------------------------------ */
+
+const dropPdf = $('dropPdf');
+const pdfInput = $('pdfInput');
+
+['dragenter', 'dragover'].forEach((ev) =>
+  dropPdf.addEventListener(ev, (e) => { e.preventDefault(); dropPdf.classList.add('dragover'); }));
+['dragleave', 'drop'].forEach((ev) =>
+  dropPdf.addEventListener(ev, (e) => { e.preventDefault(); dropPdf.classList.remove('dragover'); }));
+dropPdf.addEventListener('drop', (e) => {
+  const dropped = [...(e.dataTransfer?.files || [])].filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  addFiles(dropped);
+});
+pdfInput.addEventListener('change', () => addFiles([...pdfInput.files]));
+
+function addFiles(list) {
+  list.forEach((f) => {
+    if (!files.some((x) => x.name === f.name && x.file.size === f.size)) files.push({ file: f, name: f.name });
+  });
+  renderFileList();
+}
+
+function renderFileList() {
+  const box = $('fileList');
+  if (!files.length) { box.classList.add('hidden'); box.innerHTML = ''; }
+  else {
+    box.classList.remove('hidden');
+    box.innerHTML = files.map((f, i) =>
+      `<div class="fileitem"><span>🧾 ${escapeHtml(f.name)}</span>` +
+      `<button data-i="${i}" class="rmfile" title="Remove">✕</button></div>`).join('');
+    box.querySelectorAll('.rmfile').forEach((b) =>
+      b.addEventListener('click', () => { files.splice(+b.dataset.i, 1); renderFileList(); }));
+  }
+  $('pdfFileName').textContent = files.length ? `${files.length} file${files.length > 1 ? 's' : ''} ready` : '';
+  $('processBtn').disabled = files.length === 0;
+  $('readyHint').textContent = files.length ? 'Ready to extract.' : 'Add at least one PDF to enable.';
+}
+
+/* ------------------------------- extraction ------------------------------ */
+
+$('processBtn').addEventListener('click', run);
+
+async function run() {
+  hideError();
+  $('processBtn').disabled = true;
+  $('resultsCard').classList.add('hidden');
+  showProgress(0, 'Starting…');
+
+  try {
+    // Count pages up front for an accurate progress bar.
+    if (typeof pdfjsLib === 'undefined' || typeof Tesseract === 'undefined' || typeof ExcelJS === 'undefined') {
+      throw new Error('Could not load the PDF/OCR libraries. This single-file build needs an internet connection to fetch them on first run. Connect to the internet and reload the page.');
+    }
+    const docs = [];
+    let totalPages = 0;
+    for (const f of files) {
+      const buf = await f.file.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      docs.push({ name: f.name, doc });
+      totalPages += doc.numPages;
+    }
+
+    await ensureWorker();
+
+    const raw = [];
+    let done = 0;
+    for (const { name, doc } of docs) {
+      const perFile = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        showProgress(done / totalPages, `OCR — ${name} · page ${p}/${doc.numPages}`);
+        const { canvas } = await renderPage(doc, p);
+        const { data } = await ocrWorker.recognize(canvas, {}, { text: true, blocks: true });
+        const page = {
+          text: data.text || '',
+          words: flattenWords(data),
+          width: canvas.width,
+          height: canvas.height
+        };
+        const rec = RDCore.extractCheck(page, {
+          file: name,
+          pageIndex: p - 1,
+          pageLabel: `${name} · p${p}`,
+          thumb: makeThumb(canvas)
+        });
+        if (rec) perFile.push(rec);
+        done++;
+      }
+      // One record per check face, enriched from its voucher page.
+      const asm = RDCore.assembleRecords(perFile);
+      // Single-check file: the deposit total in the file name is a free amount
+      // cross-check. If it disagrees, mark the row so OCR slips don't slip by.
+      const hint = amountFromName(name);
+      if (asm.length === 1 && hint != null && asm[0].amount != null &&
+          Math.abs(hint - asm[0].amount) >= 0.005) {
+        asm[0].amountMismatch = true;
+      }
+      asm.forEach((r) => { r.file = name; });
+      raw.push(...asm);
+    }
+
+    records = raw.map(finalize);
+    showProgress(1, 'Done');
+    docs.forEach((d) => d.doc.destroy());
+    renderResults();
+  } catch (err) {
+    console.error(err);
+    showError('Extraction failed: ' + (err && err.message ? err.message : err) +
+      '. Tip: this page must be served over http (GitHub Pages, or `python3 -m http.server`) — opening the file directly blocks the OCR worker.');
+  } finally {
+    $('processBtn').disabled = false;
+    setTimeout(() => $('progWrap').classList.add('hidden'), 600);
+  }
+}
+
+async function ensureWorker() {
+  if (ocrWorker) return;
+  ocrWorker = await Tesseract.createWorker('eng', 1, {
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js',
+    langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+    gzip: true,
+    logger: (m) => {
+      if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+        $('progText').textContent = $('progText').textContent.replace(/\s+\(\d+%\)$/, '') +
+          ` (${Math.round(m.progress * 100)}%)`;
+      }
+    }
+  });
+  // Whitelist-free but tuned for single blocks of print.
+  await ocrWorker.setParameters({ preserve_interword_spaces: '1' });
+}
+
+async function renderPage(doc, pageNum) {
+  const page = await doc.getPage(pageNum);
+  const viewport = page.getViewport({ scale: RENDER_SCALE });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  page.cleanup();
+  preprocess(ctx, canvas.width, canvas.height);
+  return { canvas };
+}
+
+// Grayscale + contrast stretch. Scanned checks sit on light colored "VOID"
+// security tints; pushing lights toward white and darks toward black lets
+// Tesseract lock onto the black print instead of the pattern.
+function preprocess(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    // Piecewise contrast: brighten background (>165), keep/darken ink.
+    let v;
+    if (g > 165) v = 255;
+    else if (g < 90) v = Math.max(0, g * 0.65);
+    else v = (g - 90) * (255 / 75);           // ramp 90..165 -> 0..255
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// Tesseract v5 returns nested blocks->paragraphs->lines->words. Flatten to the
+// {text, conf, bbox} shape RDCore expects for positional check-number hunting.
+function flattenWords(data) {
+  const out = [];
+  const walk = (node) => {
+    if (!node) return;
+    if (Array.isArray(node.words)) {
+      node.words.forEach((w) => out.push({ text: w.text, conf: w.confidence, bbox: w.bbox }));
+    }
+    ['blocks', 'paragraphs', 'lines'].forEach((k) => {
+      if (Array.isArray(node[k])) node[k].forEach(walk);
+    });
+  };
+  if (Array.isArray(data.blocks)) data.blocks.forEach(walk);
+  else if (Array.isArray(data.words)) data.words.forEach((w) => out.push({ text: w.text, conf: w.confidence, bbox: w.bbox }));
+  return out;
+}
+
+function makeThumb(canvas) {
+  const scale = Math.min(1, THUMB_W / canvas.width);
+  const tc = document.createElement('canvas');
+  tc.width = Math.round(canvas.width * scale);
+  tc.height = Math.round(canvas.height * scale);
+  tc.getContext('2d').drawImage(canvas, 0, 0, tc.width, tc.height);
+  return tc.toDataURL('image/jpeg', 0.7);
+}
+
+function finalize(r) {
+  const f = RDCore.reviewFlag(r);
+  return Object.assign({}, r, { flagStatus: f.status, flagLabel: f.label });
+}
+
+/* --------------------------------- results ------------------------------- */
+
+function renderResults() {
+  $('resultsCard').classList.remove('hidden');
+
+  const total = records.reduce((s, r) => s + (r.amount || 0), 0);
+  const flagged = records.filter((r) => r.flagStatus !== 'OK').length;
+
+  $('tiles').innerHTML = [
+    tile('Checks found', records.length),
+    tile('Total amount', money(total)),
+    tile('Ready (OK)', records.length - flagged, 'good'),
+    tile('Need review', flagged, flagged ? 'warnv' : 'good')
+  ].join('');
+
+  renderReconByFile();
+  renderTable();
+  $('dlBadge').textContent = '';
+}
+
+function renderReconByFile() {
+  // Group extracted totals by file so the user can sanity-check each deposit.
+  const byFile = {};
+  records.forEach((r) => {
+    (byFile[r.file] = byFile[r.file] || { count: 0, sum: 0 });
+    byFile[r.file].count++; byFile[r.file].sum += (r.amount || 0);
+  });
+  const shortfalls = [];
+  const rows = Object.keys(byFile).map((f) => {
+    const g = byFile[f];
+    const hint = amountFromName(f);
+    const match = hint != null ? (Math.abs(hint - g.sum) < 0.005 ? 'ok' : 'bad') : null;
+    if (match === 'bad') shortfalls.push({ f, sum: g.sum, hint });
+    return `<tr><td>${escapeHtml(f)}</td><td class="num">${g.count}</td>` +
+      `<td class="num">${money(g.sum)}</td>` +
+      `<td>${hint != null
+        ? `<span class="badge ${match === 'ok' ? 'ok' : 'bad'}">${match === 'ok' ? '✓ matches file total' : '≠ file total ' + money(hint)}</span>`
+        : '<span class="muted">—</span>'}</td></tr>`;
+  }).join('');
+
+  const banner = $('reviewBanner');
+  if (shortfalls.length) {
+    banner.classList.remove('hidden');
+    banner.innerHTML = '<b>⚠ Some files don\'t reconcile to the total in their file name.</b> ' +
+      'OCR may have missed a check or misread an amount — check the image on each row, and ' +
+      'use “Add a check row” for anything missing:' +
+      '<ul>' + shortfalls.map((s) =>
+        `<li>${escapeHtml(s.f)} — extracted ${money(s.sum)} vs ${money(s.hint)} in the file name</li>`).join('') +
+      '</ul>';
+  } else {
+    banner.classList.add('hidden'); banner.innerHTML = '';
+  }
+  $('reconBox').innerHTML =
+    '<h3 class="section-title">Per-file check</h3>' +
+    '<div class="tablewrap"><table class="data"><thead><tr>' +
+    '<th>Source file</th><th>Checks</th><th>Extracted total</th><th>vs. amount in file name</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+function renderTable() {
+  const t = $('checksTable');
+  $('rowCount').textContent = `${records.length} row${records.length === 1 ? '' : 's'}`;
+  t.innerHTML =
+    '<thead><tr><th>Check</th><th>Date</th><th>Description (check #)</th>' +
+    '<th>Amount</th><th>Review flag</th><th></th></tr></thead><tbody>' +
+    records.map((r, i) => rowHtml(r, i)).join('') + '</tbody>';
+
+  t.querySelectorAll('[data-edit]').forEach((el) => {
+    el.addEventListener('blur', onEdit);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  });
+  t.querySelectorAll('.rmrow').forEach((b) =>
+    b.addEventListener('click', () => { records.splice(+b.dataset.i, 1); renderResults(); }));
+  t.querySelectorAll('.thumb img').forEach((img) =>
+    img.addEventListener('click', () => openLightbox(img.src)));
+}
+
+function rowHtml(r, i) {
+  const needs = r.flagStatus !== 'OK';
+  return `<tr class="${needs ? 'needs' : ''}">` +
+    `<td class="thumb">${r.thumb ? `<img src="${r.thumb}" alt="check ${i + 1}" />` : '<span class="muted">—</span>'}` +
+    `<div class="src muted">${escapeHtml(r.file)}${r.pageIndex != null ? ' · p' + (r.pageIndex + 1) : ''}</div></td>` +
+    `<td><span data-edit="date" data-i="${i}" contenteditable="true" class="cell">${escapeHtml(r.date || '')}</span></td>` +
+    `<td><span data-edit="checkNo" data-i="${i}" contenteditable="true" class="cell mono">${escapeHtml(r.checkNo || '')}</span></td>` +
+    `<td class="num"><span data-edit="amount" data-i="${i}" contenteditable="true" class="cell">${r.amount == null ? '' : Number(r.amount).toFixed(2)}</span></td>` +
+    `<td><span class="badge ${needs ? 'bad' : 'ok'}">${escapeHtml(r.flagLabel)}</span></td>` +
+    `<td><button class="rmrow" data-i="${i}" title="Delete row">✕</button></td></tr>`;
+}
+
+function onEdit(e) {
+  const el = e.target;
+  const i = +el.dataset.i, field = el.dataset.edit;
+  const val = el.textContent.trim();
+  const r = records[i];
+  if (field === 'date') {
+    r.date = val;
+    const d = RDCore._internal.matchAnyDate(val);
+    r.dateObj = d ? { mo: d.mo, day: d.day, yr: d.yr } : null;
+  } else if (field === 'checkNo') {
+    r.checkNo = val;
+    r.checkNoConfident = true;   // a human typed it → trust it
+    r.checkNoSource = 'manual';
+  } else if (field === 'amount') {
+    const n = parseFloat(val.replace(/[^0-9.\-]/g, ''));
+    r.amount = isNaN(n) ? null : n;
+  }
+  records[i] = finalize(r);
+  renderResults();
+}
+
+$('addRowBtn').addEventListener('click', () => {
+  records.push(finalize({ file: '(manual entry)', pageIndex: null, thumb: null, date: '', dateObj: null, checkNo: '', amount: null }));
+  renderResults();
+});
+
+/* --------------------------------- download ------------------------------ */
+
+$('downloadBtn').addEventListener('click', () => {
+  if (!records.length) return;
+  const wb = RDXlsx.buildWorkbook(ExcelJS, records, {});
+  wb.xlsx.writeBuffer().then((buf) => {
+    downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      outName('xlsx'));
+    $('dlBadge').innerHTML = '<span class="badge ok">✓ workbook downloaded</span>';
+  });
+});
+
+$('downloadCsvBtn').addEventListener('click', () => {
+  if (!records.length) return;
+  const head = 'Date,Description,Amount\n';
+  const body = records.map((r) =>
+    [csv(r.date || ''), csv(r.checkNo || ''), r.amount == null ? '' : Number(r.amount).toFixed(2)].join(',')
+  ).join('\n');
+  downloadBlob(new Blob([head + body], { type: 'text/csv' }), outName('csv'));
+  $('dlBadge').innerHTML = '<span class="badge ok">✓ CSV downloaded</span>';
+});
+
+function outName(ext) {
+  return `Remote_Deposit_${records.length}_checks.${ext}`;
+}
+
+/* --------------------------------- helpers ------------------------------- */
+
+function tile(k, v, cls) {
+  return `<div class="tile ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+}
+function money(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function amountFromName(name) {
+  // Deposit total is often encoded in the file name ("… $7807.70.pdf").
+  const m = String(name).match(/\$?\s*([0-9]{1,3}(?:,?[0-9]{3})*(?:\.[0-9]{2}))\s*\.pdf$/i) ||
+            String(name).match(/([0-9]+\.[0-9]{2})/);
+  return m ? parseFloat(m[1].replace(/,/g, '')) : null;
+}
+function showProgress(frac, text) {
+  $('progWrap').classList.remove('hidden');
+  $('progFill').style.width = Math.round(frac * 100) + '%';
+  $('progText').textContent = text;
+}
+function showError(msg) { const b = $('errBox'); b.textContent = msg; b.classList.remove('hidden'); }
+function hideError() { $('errBox').classList.add('hidden'); }
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function csv(s) { s = String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function openLightbox(src) {
+  let lb = $('lightbox');
+  if (!lb) {
+    lb = document.createElement('div'); lb.id = 'lightbox';
+    lb.addEventListener('click', () => lb.classList.add('hidden'));
+    document.body.appendChild(lb);
+  }
+  lb.innerHTML = `<img src="${src}" alt="check" />`;
+  lb.classList.remove('hidden');
+}
+
+  </script>
+</body>
+</html>

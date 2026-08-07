@@ -63,6 +63,15 @@ Scanned checks are messy, so the tool is deliberately conservative:
 Formatting is GATP house style: navy `#1F3864` header, white bold Arial,
 alternating `#D9E1F2` fills, thin borders, frozen header row.
 
+## Single-file version (open locally)
+
+`remote-deposit-check-extractor-standalone.html` is the whole app in one
+file. Double-click it to open in your browser — no server, no build step.
+It pulls the PDF/OCR libraries (pdf.js, Tesseract.js, ExcelJS) from a public
+CDN, so it needs an internet connection on first run; your check images are
+still processed entirely in your browser and never uploaded. For a fully
+offline copy, use the vendored `index.html` served over http instead.
+
 ## Deploy
 
 It's a static site — host the folder anywhere:
