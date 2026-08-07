@@ -148,11 +148,18 @@
         <span class="badge" id="dlBadge"></span>
       </div>
       <div class="actions" style="margin-top:14px;">
-        <button class="btn btn-mail" id="draftBtn">✉️ Create Gmail draft (report attached)</button>
+        <button class="btn btn-mail" id="composeBtn">✉️ Prepare Gmail email (report auto-downloads)</button>
+        <button class="btn btn-mail2" id="draftBtn">🔐 Create Gmail draft via sign-in (attaches automatically)</button>
         <span class="badge" id="mailStatus"></span>
       </div>
       <div id="mailErr" class="err hidden"></div>
-      <p class="hint" style="margin-top:8px;">Saves a <b>draft</b> in accounting@gatpsolutions.com — nothing is sent. Review and send it yourself from Gmail.</p>
+      <p class="hint" style="margin-top:8px;">
+        <b>Prepare Gmail email</b> works anywhere with no setup: it downloads the report and opens a Gmail
+        <b>compose</b> window with To / CC / subject / body already filled — click the 📎 paperclip, attach the
+        just-downloaded file, and it's saved in your <b>Drafts</b> (nothing is sent).<br>
+        <b>Create Gmail draft via sign-in</b> attaches the file for you automatically, but needs the one-time
+        Google OAuth Client ID above and must be opened from an authorized web address (not a local file).
+      </p>
     </section>
 
     <div class="footer">

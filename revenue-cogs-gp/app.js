@@ -485,11 +485,35 @@
   }
 
   /* ---------- wire up ---------- */
+  // Strip a display name so "Sara Whyte <sara@x.com>" -> "sara@x.com" for compose URLs
+  function emailOnly(v) {
+    v = s(v); var m = v.match(/<([^>]+)>/); return m ? m[1].trim() : v;
+  }
+
+  // No-setup path: download the report, then open a prefilled Gmail compose window
+  function prepEmailCompose() {
+    mailClear();
+    var m = meta(), per = periodClean(m.period) || "the month";
+    var subject = "Revenue Report - " + (periodClean(m.period) || m.company);
+    var body = "Hi,\n\nPlease find the attached revenue report for " + per + ".\n\n" +
+      "Let us know if you have any questions.\n\nThanks";
+    download(); // saves the .xlsx so the user can attach it
+    var url = "https://mail.google.com/mail/?view=cm&fs=1" +
+      "&to=" + encodeURIComponent(emailOnly($("mailTo").value)) +
+      "&cc=" + encodeURIComponent(emailOnly($("mailCc").value)) +
+      "&su=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(body);
+    window.open(url, "_blank");
+    $("mailStatus").innerHTML = "⬇️ Report downloaded &amp; a Gmail compose window opened — click the 📎 paperclip, " +
+      "attach <b>" + esc(fileNameFor(m.company)) + "</b> from your Downloads, and close it: Gmail keeps it in Drafts.";
+  }
+
   wireDrop("revInput", "dropRev", "revFileName", "rev");
   wireDrop("cogsInput", "dropCogs", "cogsFileName", "cogs");
   $("processBtn").addEventListener("click", function () { clearErr(); try { render(); } catch (e) { showErr(e.message); } });
   $("totExp").addEventListener("input", function () { if (!$("resultsCard").classList.contains("hidden")) render(); });
   $("downloadBtn").addEventListener("click", download);
+  $("composeBtn").addEventListener("click", prepEmailCompose);
   $("draftBtn").addEventListener("click", createDraft);
   $("setupToggle").addEventListener("click", function (e) {
     e.preventDefault(); $("setupBox").classList.toggle("hidden");

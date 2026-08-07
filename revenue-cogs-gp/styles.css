@@ -58,6 +58,8 @@ code{background:#eef1f7; padding:1px 6px; border-radius:5px; font-size:.9em;}
 .btn-ok{background:var(--ok); color:#fff;}
 .btn-mail{background:#b64a1f; color:#fff;}
 .btn-mail:disabled{background:#d3a893; cursor:not-allowed;}
+.btn-mail2{background:#5a3b8c; color:#fff;}
+.btn-mail2:disabled{background:#b6a6d0; cursor:not-allowed;}
 .actions{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
 .badge{font-size:13px; color:var(--ok); font-weight:600;}
 
