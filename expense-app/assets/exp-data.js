@@ -23,7 +23,16 @@
   // Seeded from known Healthnomics LLC bank accounts; add your own from the Chart of
   // Accounts with "+ Add account" in the app — additions are remembered in this browser.
   const DEFAULT_BANK_ACCOUNTS = [
-    { code: '10015', name: 'Hlthnmc Billpay FS 7843', type: 'Bank', label: '10015 \u00b7 Hlthnmc Billpay FS 7843 (Capital One Checking)' },
+    { code: '7843', name: 'Hlthnmc Billpay FS', type: 'Bank', label: '7843 \u00b7 Hlthnmc Billpay FS' },
+    { code: '9089', name: 'Healthnomics Deposits', type: 'Bank', label: '9089 \u00b7 Healthnomics Deposits' },
+    { code: '6432', name: 'Citi Bank', type: 'Bank', label: '6432 \u00b7 Citi Bank' },
+    { code: '7075', name: 'CIDS Tudor', type: 'Bank', label: '7075 \u00b7 CIDS Tudor' },
+    { code: '8990', name: 'Sagebrush', type: 'Bank', label: '8990 \u00b7 Sagebrush' },
+    { code: '2455', name: 'SB 2', type: 'Bank', label: '2455 \u00b7 SB 2' },
+    { code: '1000', name: 'Amex', type: 'Credit Card', label: 'Amex 1000 \u00b7 American Express' },
+    { code: '2004', name: 'Amex', type: 'Credit Card', label: 'Amex 2004 \u00b7 American Express' },
+    { code: '2042', name: 'Capital One', type: 'Credit Card', label: 'Capital One 2042' },
+    { code: '1444', name: 'Capital One', type: 'Credit Card', label: 'Capital One 1444' },
   ];
 
   // QBO import template column order — from "qbo import sheet.xlsx". If the standing
