@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sample IC Ledgers | GATP</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <header class="topbar"><div class="wrap"><div class="brand"><div class="logo">IC</div><div>
+    <h1>Sample intercompany ledgers</h1>
+    <p>Synthetic QBO exports that reproduce the SOP IC-01 Appendix A regression (Jan 1 – Sep 30, 2026).</p>
+  </div></div></div></header>
+  <main class="wrap">
+    <section class="card">
+      <h2>Download all six, then drop them into the app</h2>
+      <p class="hint" style="margin-left:0">Use period end <b>09/30/2026</b> and aliases <code>NEC=Northeast Clinical Network</code> and <code>ELD=Eldersburg Arthritis LLC</code>.</p>
+      <ul style="line-height:2">
+        <li><a href="ELD - 20500 NEC Ledger.xlsx" download>ELD - 20500 NEC Ledger.xlsx</a></li>
+        <li><a href="NEC - 20510 ELD Ledger.xlsx" download>NEC - 20510 ELD Ledger.xlsx</a></li>
+        <li><a href="NEC - 20520 SER Ledger.xlsx" download>NEC - 20520 SER Ledger.xlsx</a></li>
+        <li><a href="SER - 21000 NEC Ledger.xlsx" download>SER - 21000 NEC Ledger.xlsx</a></li>
+        <li><a href="ELD - 20600 SER Ledger.xlsx" download>ELD - 20600 SER Ledger.xlsx</a></li>
+        <li><a href="SER - 21100 Loan Ledger.xlsx" download>SER - 21100 Loan Ledger.xlsx</a></li>
+      </ul>
+      <p class="muted small">Expected: ELD ↔ NEC variance 4,509.27 (76 matched; 2 genuine ECW items missing in ELD, 4 timing GATP items missing in NEC); ELD ↔ SER dormant at 193,815.60; NEC ↔ SER variance (226.64) (72 matched; 2 timing items missing in NEC). Missing total $4,735.91 = $3,009.27 genuine + $1,726.64 timing.</p>
+      <p><a class="btn btn-primary" href="../index.html">← Back to the app</a></p>
+    </section>
+  </main>
+</body>
+</html>

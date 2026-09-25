@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Intercompany Reconciliation | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='21' font-family='Arial' font-size='12' font-weight='bold' fill='white' text-anchor='middle'%3EIC%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="SOP IC-01: reconcile intercompany ledgers across entities pair by pair, find missing and misposted entries, and download the reviewer workbook. Runs entirely in your browser." />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">IC</div>
+        <div>
+          <h1>Intercompany Ledger Reconciliation</h1>
+          <p>SOP IC-01 (multi-entity) · Upload every intercompany ledger → pair-by-pair reconciliation, missing items, proposed JEs and the reviewer workbook.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1 -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload the intercompany ledgers</h2>
+      <p class="hint">One QuickBooks Online <b>Transaction Report / Transaction Detail by Account</b> per entity per intercompany account, same period, accrual basis, exported to Excel. Row 1 = entity legal name; then the header, the account title row, <b>Beginning Balance</b>, detail rows and <b>Total for …</b>.</p>
+      <label class="drop multi" id="drop">
+        <div class="ico">📚</div>
+        <div class="t">Drop all ledger files here, or click to choose</div>
+        <div class="s">.xlsx, .xls or .csv · select several at once · you can add more later</div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple />
+      </label>
+      <div class="filelist" id="fileList"></div>
+      <p class="muted small" id="sampleNote" style="margin:10px 0 0 2px;">No ledgers handy? <a href="samples/index.html" id="sampleLink">Download the sample ledgers</a> (the SOP Appendix A scenario) and drop them in.</p>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="card">
+      <h2><span class="step-n">2</span> Set the run parameters</h2>
+      <p class="hint">Always give the period end explicitly (SOP Step 1). Aliases fix abbreviations and misspellings used in account titles.</p>
+      <div class="grid-params three">
+        <div class="field">
+          <label for="client">Client</label>
+          <input type="text" id="client" placeholder="e.g. Northeast Health Group" />
+          <div class="sub">Used in the workbook title and file name.</div>
+        </div>
+        <div class="field">
+          <label for="periodEnd">Period end</label>
+          <input type="date" id="periodEnd" />
+          <div class="sub">Its month is the <b>open month</b> (timing vs genuine).</div>
+        </div>
+        <div class="field">
+          <label for="maxDays">Date tolerance (± days)</label>
+          <input type="number" id="maxDays" value="7" min="0" max="60" step="1" />
+          <div class="sub">Default 7. Try 15 if recharges are booked at month-end.</div>
+        </div>
+        <div class="field span2">
+          <label for="aliases">Entity aliases <span class="muted" style="font-weight:400">(optional, one per line: CODE=Full Legal Name)</span></label>
+          <textarea id="aliases" placeholder="NEC=Northeast Clinical Network&#10;ELD=Eldersburg Arthritis LLC"></textarea>
+        </div>
+        <div class="field">
+          <label for="preparedBy">Prepared by</label>
+          <input type="text" id="preparedBy" placeholder="Your name" />
+          <label class="check" style="margin-top:12px; font-weight:400; color:var(--ink)"><input type="checkbox" id="combos" checked style="width:auto" /> Test combined postings (1 line = 2–3 lines, same month)</label>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-primary" id="runBtn" disabled>⚙️ Run reconciliation</button>
+        <span class="muted small" id="readyHint">Upload at least two ledgers to enable.</span>
+      </div>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">3</span> Review, adjust &amp; download</h2>
+      <p class="hint">Check intake and mapping first. Any change you make (counterparty, code, classification, debit sign, category override) re-runs the reconciliation instantly.</p>
+
+      <div class="tiles five" id="tiles"></div>
+      <div id="stopBox"></div>
+      <div id="warnBox"></div>
+
+      <div class="actions" style="margin-top:16px;">
+        <button class="btn btn-ok" id="dlXlsx">⬇️ Download reconciliation workbook (.xlsx)</button>
+        <button class="btn btn-ghost" id="dlLog">⬇️ run_log.json</button>
+        <button class="btn btn-ghost" id="copyChat">📋 Copy chat summary</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button data-p="pSummary" class="on">Summary</button>
+        <button data-p="pIntake">Intake &amp; mapping</button>
+        <button data-p="pPairs">Pair detail</button>
+        <button data-p="pMissing">Missing transactions <span class="n" id="nMissing">0</span></button>
+        <button data-p="pJEs">Proposed JEs <span class="n" id="nJEs">0</span></button>
+        <button data-p="pObs">Observations <span class="n" id="nObs">0</span></button>
+        <button data-p="pChat">Chat summary</button>
+      </div>
+
+      <div class="panel on" id="pSummary">
+        <div class="tablewrap"><table class="data" id="sumTable"></table></div>
+        <h3 class="section-title">Key findings</h3>
+        <ol class="findings" id="keyFindings"></ol>
+      </div>
+      <div class="panel" id="pIntake">
+        <p class="muted small">SOP Step 2–3: the rebuilt closing (opening + activity) must equal the stated running balance. Mappings "inferred by elimination" or "from file name" must be checked against the file name and account title. Classification and debit sign drive contrary-balance checks and the Dr/Cr of proposed entries (SOP 5.4).</p>
+        <div class="tablewrap"><table class="data" id="intakeTable"></table></div>
+      </div>
+      <div class="panel" id="pPairs"><div id="pairDetails"></div></div>
+      <div class="panel" id="pMissing">
+        <p class="muted small">Override the engine's category with a reason when your evidence differs (SOP 5.3). Before accepting "Missing", rule out mispostings, net-off/class entries, combined postings and tolerance problems (SOP 5.2).</p>
+        <div class="tablewrap"><table class="data" id="missTable"></table></div>
+      </div>
+      <div class="panel" id="pJEs">
+        <p class="muted small">Proposals for the reviewer — nothing is posted to QuickBooks. Entries ≥ $10,000 or reclasses between entities must be confirmed by the reviewer before being drafted as final (SOP §9).</p>
+        <div class="tablewrap"><table class="data" id="jeTable"></table></div>
+      </div>
+      <div class="panel" id="pObs"><div class="tablewrap"><table class="data" id="obsTable"></table></div></div>
+      <div class="panel" id="pChat">
+        <p class="muted small">SOP §8 summary, ready to paste into the client thread.</p>
+        <pre class="chat" id="chatText"></pre>
+      </div>
+    </section>
+
+    <div class="footer">
+      GATP Solutions · SOP IC-01 Intercompany Ledger Reconciliation v1.0 · Runs offline in your browser ·
+      Output: <code>Intercompany_Reconciliation_&lt;Client&gt;_&lt;MonYYYY&gt;.xlsx</code>
+      <span id="offlineLink"> · <a href="Intercompany-Reconciliation-Offline.html" download>Download the single-file offline version</a></span>
+    </div>
+  </main>
+
+  <!-- Vendored libraries (no CDN) -->
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/exceljs.min.js"></script>
+  <!-- App logic -->
+  <script src="assets/ic-core.js"></script>
+  <script src="assets/ic-xlsx.js"></script>
+  <script src="assets/ic-app.js"></script>
+</body>
+</html>

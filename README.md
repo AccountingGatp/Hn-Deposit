@@ -80,6 +80,12 @@ No build step. Libraries ([SheetJS](https://sheetjs.com) for reading,
 [ExcelJS](https://github.com/exceljs/exceljs) for writing) are vendored in
 `vendor/` so the page works fully offline.
 
+## Intercompany Ledger Reconciliation (SOP IC-01)
+
+A second tool lives in [`ic-recon/`](ic-recon/). It reconciles intercompany ledgers across
+entities, lists missing and misposted items, and drafts journal entries. See
+[`ic-recon/README.md`](ic-recon/README.md) for how to use it and how to deploy it to Vercel.
+
 ## Project layout
 
 ```
