@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Loyale JE Builder | GATP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3864'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EJE%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Build the Loyale deposit journal entries (11001 / 11007) from the Loyale Deposit Output workbook. Runs entirely in your browser." />
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <link rel="stylesheet" href="loyale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">JE</div>
+        <div>
+          <h1>Loyale Deposit JE Builder</h1>
+          <p>Upload the Loyale Deposit Output workbook → get the 11001 / 11007 journal entry import file with a live-formula tie-out.</p>
+        </div>
+      </div>
+      <div class="privacy">🔒 Files are processed entirely in your browser. Nothing is uploaded to any server.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- STEP 1 -->
+    <section class="card">
+      <h2><span class="step-n">1</span> Upload the Loyale Deposit Output workbook</h2>
+      <p class="hint">File <b>Loyale Deposit Output &lt;start&gt; - &lt;end&gt;.xlsx</b>. Only the <b>Dataformat</b> tab is used (not Summary). Blank rows are skipped.</p>
+      <label class="drop" id="dropSrc">
+        <div class="ico">📊</div>
+        <div class="t">Loyale Deposit Output</div>
+        <div class="s">.xlsx or .xls. Click to choose, or drag and drop.</div>
+        <div class="file" id="srcFileName"></div>
+        <input type="file" id="srcInput" accept=".xlsx,.xls,.xlsm" />
+      </label>
+      <div id="errBox" class="err hidden"></div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="card hidden" id="resultsCard">
+      <h2><span class="step-n">2</span> Review the tie-out</h2>
+      <p class="hint">Every check must say <b>PASS</b> before you download. Split deposits and Manual Review rows are listed below.</p>
+
+      <div id="blockBox" class="err hidden"></div>
+      <div class="tiles" id="tiles"></div>
+      <div id="notes"></div>
+
+      <h3 class="section-title">JE Check</h3>
+      <div class="tablewrap"><table class="data" id="checkTable"></table></div>
+
+      <div id="summaryWrap" class="hidden">
+        <h3 class="section-title">Source Summary tab vs row-level data</h3>
+        <div class="tablewrap"><table class="data" id="summaryTable"></table></div>
+      </div>
+
+      <div id="splitWrap" class="hidden">
+        <h3 class="section-title">Split deposits: posted on both 11001 and 11007 (<span id="splitCount"></span>)</h3>
+        <div class="tablewrap"><table class="data" id="splitTable"></table></div>
+      </div>
+
+      <div id="manualWrap" class="hidden">
+        <h3 class="section-title">Manual Review: not posted (<span id="manualCount"></span>)</h3>
+        <p class="hint" style="margin-left:0">These rows have Copay / Sagebrush / Hyson / SC old amounts. The SOP defines no accounts for them, so they are left off the JEs and need to be booked by hand.</p>
+        <div class="tablewrap"><table class="data" id="manualTable"></table></div>
+      </div>
+
+      <h3 class="section-title">Preview</h3>
+      <div class="tabs" id="previewTabs">
+        <button class="tab active" data-tab="11007">11007 · Unapplied</button>
+        <button class="tab" data-tab="11001">11001 · Undeposited</button>
+      </div>
+      <div class="tablewrap scroll"><table class="data" id="previewTable"></table></div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="card hidden" id="downloadCard">
+      <h2><span class="step-n">3</span> Download</h2>
+      <p class="hint">Tabs: <b>11007</b>, <b>11001</b>, <b>Sheet1</b>, <b>JE Check</b>, <b>Source</b> (plus <b>Manual Review</b> if needed). The formulas recalculate when you open the file.</p>
+      <div class="grid-params">
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="outName">Output file name</label>
+          <input type="text" id="outName" />
+          <div class="sub">Filled in from the input file name. Edit it if you need to.</div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:18px;">
+        <button class="btn btn-ok" id="downloadBtn">⬇️ Download Loyale JE workbook (.xlsx)</button>
+        <span class="badge" id="dlBadge"></span>
+      </div>
+    </section>
+
+    <details class="card sop">
+      <summary>SOP rules applied</summary>
+      <ul>
+        <li>One journal entry per deposit row for each non-zero bucket. <b>Journal No</b>, <b>Memo</b> and <b>Description</b> = Reference Number. <b>Journal Date</b> = Date. <b>Class</b> = Corporate. Name, Location and Book are left blank.</li>
+        <li><b>Debit</b> Clearing Accounts:Loyale Clearing (positive). <b>Credit</b> (negative):
+          <b>Hn - Undeposited</b> → Undeposited Funds-Allscript EOB (tab <b>11001</b>);
+          <b>Difference</b> → Unapplied Allscript Deposits (tab <b>11007</b>).</li>
+        <li><b>Split deposits</b> (both Hn - Undeposited and Difference) get an entry on each tab, and each entry balances on its own tab.</li>
+        <li>Any non-zero <b>Copay / Sagebrush / Hyson / SC old</b> amount → the row goes to <b>Manual Review</b> and is not posted.</li>
+        <li>All debit lines come first (in source order), then all credit lines. Amounts use 0.00 and dates use mm-dd-yy, rounded to the cent. Column widths match the SOP.</li>
+        <li>If any row fails Hn + Difference + other = Deposit Amount, the tool <b>stops</b> and reports the row.</li>
+      </ul>
+    </details>
+
+    <div class="footer">
+      GATP Solutions · Loyale Deposit JE Builder · Runs offline in your browser ·
+      <a href="../">Bank Deposit → QBO Import</a>
+    </div>
+  </main>
+
+  <script src="../vendor/xlsx.full.min.js"></script>
+  <script src="../vendor/exceljs.min.js"></script>
+  <script src="core.js"></script>
+  <script src="xlsx-build.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

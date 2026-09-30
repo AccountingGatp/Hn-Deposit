@@ -1,0 +1,19 @@
+/* Loyale JE Builder — additions on top of ../assets/styles.css */
+.drop { display: block; }
+.tabs { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.tab {
+  appearance: none; border: 1px solid var(--line); background: var(--band-soft); color: var(--navy);
+  padding: 7px 14px; border-radius: 8px; font: 700 13px Arial, sans-serif; cursor: pointer;
+}
+.tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.tablewrap.scroll { max-height: 420px; overflow: auto; }
+table.data tr.fail td { background: #fdeaea !important; }
+table.data tr.dr td:nth-child(4) { color: var(--navy); }
+table.data tr.cr td:nth-child(4) { padding-left: 26px; }
+.note { background: #fff7ed; border: 1px solid #f5d7b0; color: #7a4b12; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 13px; }
+.note.info { background: var(--band-soft); border-color: var(--line); color: var(--ink); }
+.err ul { margin: 6px 0 0; padding-left: 20px; }
+.sop summary { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 14px; }
+.sop ul { font-size: 13px; color: var(--ink); padding-left: 20px; margin: 10px 0 0; }
+.sop li { margin-bottom: 6px; }
+.footer a { color: var(--navy); }

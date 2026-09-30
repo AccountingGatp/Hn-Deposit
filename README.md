@@ -1,3 +1,55 @@
+# GATP Deposit Tools
+
+| Tool | Hosted path | Offline single file |
+|---|---|---|
+| Bank Deposit → QBO Import Sheet | `/` (`index.html`) | `Bank-Deposit-QBO-Import.html` |
+| **Loyale Deposit JE Builder** | `/loyale-je/` | `Loyale-JE-Builder.html` |
+
+---
+
+# Loyale Deposit JE Builder
+
+Implements *SOP_Loyale_JE_Builder.docx*. Upload the **Loyale Deposit Output
+&lt;start&gt; - &lt;end&gt;.xlsx** workbook. The page reads only the **Dataformat** tab,
+shows a PASS/FAIL tie-out, and downloads **Loyale JE &lt;start&gt; - &lt;end&gt;.xlsx**
+with tabs `11007`, `11001`, `Sheet1`, `JE Check`, `Source` (+ `Manual Review`).
+Everything runs in the browser.
+
+- **Posting:** each row → Dr `Clearing Accounts:Loyale Clearing` / Cr
+  `Undeposited Funds-Allscript EOB` (Hn - Undeposited, tab 11001) and/or Cr
+  `Unapplied Allscript Deposits` (Difference, tab 11007). Journal No / Memo /
+  Description = Reference Number, Class = Corporate. Debits first, then credits,
+  `0.00` amounts, `mm-dd-yy` dates, SOP column widths.
+- **Split deposits** post on both tabs and are listed on JE Check.
+- **Manual Review:** rows with any Copay / Sagebrush / Hyson / SC old amount are
+  not posted.
+- **Stops** (download disabled) if any row fails Hn + Difference + other = Deposit.
+- **JE Check** uses live formulas (recalculated on open): the SOP's 7 checks, plus
+  per-Journal-No netting and a row-tie check. It also compares the Source
+  **Summary** tab to the row totals.
+- **One change from the SOP's reference script:** the Expected column subtracts
+  Manual Review rows. Those rows are not posted, so the reference formulas report
+  FAIL whenever a Manual Review row has an Hn/Difference amount. With no Manual
+  Review rows, the formulas are identical to the reference script.
+
+Output was checked cell for cell against the SOP's reference script
+(`loyale-je/test/`: `make_sample.py` builds a synthetic input, `build_node.js`
+runs the app logic under Node, `compare.py` diffs against the reference output and
+recalculates with LibreOffice to confirm every Status = PASS).
+
+After editing anything in `loyale-je/`, rebuild the offline file:
+`node loyale-je/build-standalone.js`.
+
+## Deploy on Vercel
+
+Static site with no build step. `vercel.json` is included.
+1. vercel.com → **Add New… → Project** → import `accountinggatp/hn-deposit`.
+2. Framework preset **Other**, leave Build Command and Output Directory empty → **Deploy**.
+3. Loyale JE Builder is then at `https://<project>.vercel.app/loyale-je/`
+   (`/loyale` redirects there). The Bank Deposit tool stays at `/`.
+
+---
+
 # Bank Deposit → QBO Import Sheet
 
 A self-service web page that turns a **bank deposits export** into a
