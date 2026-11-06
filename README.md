@@ -1,3 +1,21 @@
+# GATP import tools
+
+| Tool | Path |
+|---|---|
+| Bank Deposit → QBO Import Sheet | `/` (`index.html`) |
+| **Trinity Pharmacy monthly payment import** | `/trinity/` — see [`trinity/README.md`](trinity/README.md); offline copy `Trinity-Payment-Import.html` |
+
+## Deploy to Vercel
+
+Static site, no build step (`vercel.json` included). Either import this GitHub repo at vercel.com/new
+(Framework preset: **Other**, no build command, output directory = root), or from a terminal:
+
+```bash
+npx vercel deploy --prod
+```
+
+---
+
 # Bank Deposit → QBO Import Sheet
 
 A self-service web page that turns a **bank deposits export** into a
